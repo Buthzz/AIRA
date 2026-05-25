@@ -8,7 +8,7 @@
   >
     <!-- Logo Area -->
     <div class="h-20 flex items-center px-6 border-b border-light-border shrink-0">
-      <router-link to="/admin" class="flex items-center gap-3 group">
+      <router-link to="/dashboard/admin" class="flex items-center gap-3 group">
         <div class="w-10 h-10 rounded-xl bg-mint flex items-center justify-center p-2 group-hover:scale-105 transition-transform">
           <img src="/images/logo-rs.jpg" alt="Logo RS" class="w-full h-full object-contain" />
         </div>
@@ -25,33 +25,57 @@
     <!-- Navigation -->
     <nav class="flex-1 overflow-y-auto py-6 px-4 space-y-1.5 custom-scrollbar">
       <router-link 
-        to="/admin" 
+        to="/dashboard/admin" 
         class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors"
-        :class="route.path === '/admin' ? 'bg-mint text-primary' : 'text-gray-text hover:bg-gray-50 hover:text-dark'"
+        :class="route.path === '/dashboard/admin' ? 'bg-mint text-primary' : 'text-gray-text hover:bg-gray-50 hover:text-dark'"
       >
         <LayoutDashboard class="w-5 h-5" />
         Dashboard
       </router-link>
       <router-link 
-        to="/admin/users" 
+        to="/dashboard/admin/users" 
         class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors"
-        :class="route.path === '/admin/users' ? 'bg-mint text-primary' : 'text-gray-text hover:bg-gray-50 hover:text-dark'"
+        :class="route.path === '/dashboard/admin/users' ? 'bg-mint text-primary' : 'text-gray-text hover:bg-gray-50 hover:text-dark'"
       >
         <Users class="w-5 h-5" />
         Kelola Pengguna
       </router-link>
       <router-link 
-        to="/admin/jadwal" 
+        to="/dashboard/admin/poli" 
         class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors"
-        :class="route.path === '/admin/jadwal' ? 'bg-mint text-primary' : 'text-gray-text hover:bg-gray-50 hover:text-dark'"
+        :class="route.path === '/dashboard/admin/poli' ? 'bg-mint text-primary' : 'text-gray-text hover:bg-gray-50 hover:text-dark'"
+      >
+        <Building2 class="w-5 h-5" />
+        Kelola Poli
+      </router-link>
+      <router-link 
+        to="/dashboard/admin/jadwal" 
+        class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors"
+        :class="route.path === '/dashboard/admin/jadwal' ? 'bg-mint text-primary' : 'text-gray-text hover:bg-gray-50 hover:text-dark'"
       >
         <CalendarDays class="w-5 h-5" />
         Kelola Jadwal Dokter
       </router-link>
       <router-link 
-        to="/admin/settings" 
+        to="/dashboard/admin/laporan" 
         class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors"
-        :class="route.path === '/admin/settings' ? 'bg-mint text-primary' : 'text-gray-text hover:bg-gray-50 hover:text-dark'"
+        :class="route.path === '/dashboard/admin/laporan' ? 'bg-mint text-primary' : 'text-gray-text hover:bg-gray-50 hover:text-dark'"
+      >
+        <FileBarChart class="w-5 h-5" />
+        Laporan Pelayanan
+      </router-link>
+      <router-link 
+        to="/dashboard/admin/edukasi" 
+        class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors"
+        :class="route.path === '/dashboard/admin/edukasi' ? 'bg-mint text-primary' : 'text-gray-text hover:bg-gray-50 hover:text-dark'"
+      >
+        <BookOpen class="w-5 h-5" />
+        Manajemen Edukasi
+      </router-link>
+      <router-link 
+        to="/dashboard/admin/settings" 
+        class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors"
+        :class="route.path === '/dashboard/admin/settings' ? 'bg-mint text-primary' : 'text-gray-text hover:bg-gray-50 hover:text-dark'"
       >
         <Settings class="w-5 h-5" />
         Pengaturan Sistem
@@ -70,7 +94,8 @@
 
 <script setup>
 import { useRoute, useRouter } from 'vue-router'
-import { LayoutDashboard, Users, CalendarDays, Settings, LogOut } from 'lucide-vue-next'
+import { LayoutDashboard, Users, CalendarDays, Settings, LogOut, BookOpen, Building2, FileBarChart } from 'lucide-vue-next'
+import { normalizeClass } from 'vue'
 
 // Props `isOpen` digunakan buat ngatur Sidebar kebuka/ketutup di mode mobile (HP)
 defineProps({
@@ -92,6 +117,8 @@ const router = useRouter()
 const logout = () => {
   const confirmLogout = confirm('Apakah Anda yakin ingin keluar?')
   if (confirmLogout) {
+    localStorage.removeItem('isAuthenticated')
+    localStorage.removeItem('userRole')
     router.push('/login')
   }
 }

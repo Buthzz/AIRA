@@ -20,7 +20,7 @@
 
     <!-- Quick Stats -->
     <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-      <div @click="$router.push('/dashboard/antrean')" class="bg-white p-5 rounded-2xl border border-light-border shadow-sm flex items-start gap-4 hover:shadow-md transition-shadow cursor-pointer">
+      <div @click="$router.push('/dashboard/pasien/antrean')" class="bg-white p-5 rounded-2xl border border-light-border shadow-sm flex items-start gap-4 hover:shadow-md transition-shadow cursor-pointer">
         <div class="w-12 h-12 rounded-xl flex items-center justify-center shrink-0 bg-mint text-primary">
           <Users class="w-6 h-6" />
         </div>
@@ -38,7 +38,7 @@
         <div>
           <p class="text-xs text-gray-text font-medium mb-1">Total Kunjungan</p>
           <h3 class="text-2xl font-bold text-dark">14</h3>
-          <p class="text-xs text-gray-500 mt-1">Dalam 6 bulan terakhir</p>
+          <p class="text-xs text-gray-500 mt-1">Dalam 6 month terakhir</p>
         </div>
       </div>
 
@@ -59,7 +59,7 @@
       <div class="bg-white rounded-2xl border border-light-border shadow-sm overflow-hidden flex flex-col">
         <div class="p-5 border-b border-light-border flex items-center justify-between">
           <h3 class="font-bold text-dark">Pemeriksaan Terdekat</h3>
-          <router-link to="/dashboard/jadwal" class="text-xs text-action hover:text-primary font-medium">Lihat Semua</router-link>
+          <router-link to="/dashboard/pasien/jadwal" class="text-xs text-action hover:text-primary font-medium">Lihat Semua</router-link>
         </div>
         <div class="p-5 flex-1">
           <div class="bg-gray-50 border border-gray-100 rounded-xl p-4 flex gap-4 items-center">

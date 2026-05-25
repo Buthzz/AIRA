@@ -47,7 +47,7 @@
           <p class="text-gray-text text-sm mb-4 line-clamp-3 flex-1">
             {{ article.excerpt }}
           </p>
-          <router-link :to="'/dashboard/edukasi/' + article.id" class="text-action text-sm font-semibold inline-flex items-center gap-1 hover:gap-2 transition-all mt-auto w-fit">
+          <router-link :to="'/dashboard/pasien/edukasi/' + article.id" class="text-action text-sm font-semibold inline-flex items-center gap-1 hover:gap-2 transition-all mt-auto w-fit">
             Baca Selengkapnya
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
           </router-link>

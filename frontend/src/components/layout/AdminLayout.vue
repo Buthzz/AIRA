@@ -1,6 +1,6 @@
 <!-- Struktur utama UI komponen ini -->
 <template>
-  <div class="min-h-screen bg-[#F8FAFC] font-manrope flex flex-col md:flex-row">
+  <div class="h-screen overflow-hidden bg-[#F8FAFC] font-manrope flex flex-col md:flex-row">
     <!-- Overlay for mobile sidebar -->
     <div v-if="isMobileMenuOpen" class="fixed inset-0 bg-dark/20 z-40 md:hidden" @click="isMobileMenuOpen = false"></div>
 
@@ -35,10 +35,13 @@ const isMobileMenuOpen = ref(false)
 
 const pageTitle = computed(() => {
   const name = route.name
-  if (name === 'AdminHome') return 'Ringkasan Sistem'
-  if (name === 'AdminUsers') return 'Kelola Pengguna'
+  if (name === 'AdminHome') return 'Dashboard'
+  if (name === 'AdminUsers') return 'Manajemen User'
+  if (name === 'AdminPoli') return 'Manajemen Poli'
   if (name === 'AdminJadwal') return 'Jadwal Dokter'
-  if (name === 'AdminSettings') return 'Pengaturan Sistem'
+  if (name === 'AdminSettings') return 'Konfigurasi Sistem'
+  if (name === 'AdminLaporan') return 'Laporan'
+  if (name === 'AdminEdukasi') return 'Manajemen Edukasi'
   return 'Admin Panel'
 })
 </script>

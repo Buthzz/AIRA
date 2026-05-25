@@ -1,6 +1,6 @@
 <!-- Struktur utama UI komponen ini -->
 <template>
-  <div class="min-h-screen bg-[#F8FAFC] font-manrope flex flex-col md:flex-row">
+  <div class="h-screen overflow-hidden bg-[#F8FAFC] font-manrope flex flex-col md:flex-row">
     <!-- Overlay for mobile sidebar -->
     <div v-if="isMobileMenuOpen" class="fixed inset-0 bg-dark/20 z-40 md:hidden" @click="isMobileMenuOpen = false"></div>
 

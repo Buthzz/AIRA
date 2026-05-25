@@ -8,7 +8,7 @@
   >
     <!-- Logo Area -->
     <div class="h-20 flex items-center px-6 border-b border-light-border shrink-0">
-      <router-link to="/dashboard" class="flex items-center gap-3 group">
+      <router-link to="/dashboard/pasien" class="flex items-center gap-3 group">
         <div class="w-10 h-10 rounded-xl bg-mint flex items-center justify-center p-2 group-hover:scale-105 transition-transform">
           <img src="/images/logo-rs.jpg" alt="Logo RS" class="w-full h-full object-contain rounded-full ring-2 ring-primary/20" />
         </div>
@@ -25,49 +25,49 @@
     <!-- Navigation -->
     <nav class="flex-1 overflow-y-auto py-6 px-4 space-y-1.5 custom-scrollbar">
       <router-link 
-        to="/dashboard" 
+        to="/dashboard/pasien" 
         class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors"
-        :class="route.path === '/dashboard' ? 'bg-mint text-primary' : 'text-gray-text hover:bg-gray-50 hover:text-dark'"
+        :class="route.path === '/dashboard/pasien' ? 'bg-mint text-primary' : 'text-gray-text hover:bg-gray-50 hover:text-dark'"
       >
         <LayoutDashboard class="w-5 h-5" />
         Dashboard
       </router-link>
       <router-link 
-        to="/dashboard/antrean" 
+        to="/dashboard/pasien/antrean" 
         class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors"
-        :class="route.path === '/dashboard/antrean' ? 'bg-mint text-primary' : 'text-gray-text hover:bg-gray-50 hover:text-dark'"
+        :class="route.path === '/dashboard/pasien/antrean' ? 'bg-mint text-primary' : 'text-gray-text hover:bg-gray-50 hover:text-dark'"
       >
         <Ticket class="w-5 h-5" />
         Antrean Saya
       </router-link>
       <router-link 
-        to="/dashboard/jadwal" 
+        to="/dashboard/pasien/jadwal" 
         class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors"
-        :class="route.path === '/dashboard/jadwal' ? 'bg-mint text-primary' : 'text-gray-text hover:bg-gray-50 hover:text-dark'"
+        :class="route.path === '/dashboard/pasien/jadwal' ? 'bg-mint text-primary' : 'text-gray-text hover:bg-gray-50 hover:text-dark'"
       >
         <Calendar class="w-5 h-5" />
         Jadwal Dokter
       </router-link>
       <router-link 
-        to="/dashboard/profil" 
+        to="/dashboard/pasien/profil" 
         class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors"
-        :class="route.path === '/dashboard/profil' ? 'bg-mint text-primary' : 'text-gray-text hover:bg-gray-50 hover:text-dark'"
+        :class="route.path === '/dashboard/pasien/profil' ? 'bg-mint text-primary' : 'text-gray-text hover:bg-gray-50 hover:text-dark'"
       >
         <User class="w-5 h-5" />
         Profil Saya
       </router-link>
       <router-link 
-        to="/dashboard/edukasi" 
+        to="/dashboard/pasien/edukasi" 
         class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors"
-        :class="route.path === '/dashboard/edukasi' || route.path.includes('/dashboard/edukasi/') ? 'bg-mint text-primary' : 'text-gray-text hover:bg-gray-50 hover:text-dark'"
+        :class="route.path === '/dashboard/pasien/edukasi' || route.path.includes('/dashboard/pasien/edukasi/') ? 'bg-mint text-primary' : 'text-gray-text hover:bg-gray-50 hover:text-dark'"
       >
         <BookOpen class="w-5 h-5" />
         Pusat Edukasi
       </router-link>
       <router-link 
-        to="/dashboard/kontak" 
+        to="/dashboard/pasien/kontak" 
         class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors"
-        :class="route.path === '/dashboard/kontak' ? 'bg-mint text-primary' : 'text-gray-text hover:bg-gray-50 hover:text-dark'"
+        :class="route.path === '/dashboard/pasien/kontak' ? 'bg-mint text-primary' : 'text-gray-text hover:bg-gray-50 hover:text-dark'"
       >
         <Phone class="w-5 h-5" />
         Hubungi Kami
@@ -96,8 +96,6 @@ defineProps({
   }
 })
 
-// Event `close` dipanggil pas user ngeklik tombol silang (X) di mobile
-
 // Pakai useRoute buat tau sekarang lagi di halaman apa (biar warna menu aktif nyala)
 const route = useRoute()
 // Pakai useRouter buat action pindah halaman (misal abis logout)
@@ -108,6 +106,8 @@ const router = useRouter()
 const logout = () => {
   const confirmLogout = confirm('Apakah Anda yakin ingin keluar?')
   if (confirmLogout) {
+    localStorage.removeItem('isAuthenticated')
+    localStorage.removeItem('userRole')
     router.push('/login')
   }
 }

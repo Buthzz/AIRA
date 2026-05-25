@@ -8,7 +8,7 @@
   >
     <!-- Logo Area -->
     <div class="h-20 flex items-center px-6 border-b border-light-border shrink-0">
-      <router-link to="/nurse" class="flex items-center gap-3 group">
+      <router-link to="/dashboard/perawat" class="flex items-center gap-3 group">
         <div class="w-10 h-10 rounded-xl bg-mint flex items-center justify-center p-2 group-hover:scale-105 transition-transform">
           <img src="/images/logo-rs.jpg" alt="Logo RS" class="w-full h-full object-contain" />
         </div>
@@ -24,29 +24,48 @@
 
     <!-- Navigation -->
     <nav class="flex-1 overflow-y-auto py-6 px-4 space-y-1.5 custom-scrollbar">
+      <p class="px-3 mb-2 text-[10px] font-bold text-gray-400 uppercase tracking-widest">Menu Utama</p>
       <router-link 
-        to="/nurse" 
+        to="/dashboard/perawat" 
         class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors"
-        :class="route.path === '/nurse' ? 'bg-mint text-primary' : 'text-gray-text hover:bg-gray-50 hover:text-dark'"
+        :class="route.path === '/dashboard/perawat' ? 'bg-mint text-primary' : 'text-gray-text hover:bg-gray-50 hover:text-dark'"
       >
         <LayoutDashboard class="w-5 h-5" />
         Dashboard
       </router-link>
       <router-link 
-        to="/nurse/antrean" 
+        to="/dashboard/perawat/antrean" 
         class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors"
-        :class="route.path === '/nurse/antrean' ? 'bg-mint text-primary' : 'text-gray-text hover:bg-gray-50 hover:text-dark'"
+        :class="route.path === '/dashboard/perawat/antrean' ? 'bg-mint text-primary' : 'text-gray-text hover:bg-gray-50 hover:text-dark'"
       >
-        <Users class="w-5 h-5" />
+        <ListOrdered class="w-5 h-5" />
         Antrean Pasien
       </router-link>
       <router-link 
-        to="/nurse/pemeriksaan" 
+        to="/dashboard/perawat/verifikasi" 
         class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors"
-        :class="route.path === '/nurse/pemeriksaan' ? 'bg-mint text-primary' : 'text-gray-text hover:bg-gray-50 hover:text-dark'"
+        :class="route.path === '/dashboard/perawat/verifikasi' ? 'bg-mint text-primary' : 'text-gray-text hover:bg-gray-50 hover:text-dark'"
       >
-        <Activity class="w-5 h-5" />
-        Pemeriksaan Awal
+        <ClipboardCheck class="w-5 h-5" />
+        Verifikasi Pasien
+      </router-link>
+      <router-link 
+        to="/dashboard/perawat/pendaftaran" 
+        class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors"
+        :class="route.path === '/dashboard/perawat/pendaftaran' ? 'bg-mint text-primary' : 'text-gray-text hover:bg-gray-50 hover:text-dark'"
+      >
+        <UserPlus class="w-5 h-5" />
+        Pendaftaran Pasien
+      </router-link>
+
+      <p class="px-3 mt-5 mb-2 text-[10px] font-bold text-gray-400 uppercase tracking-widest">Manajemen</p>
+      <router-link 
+        to="/dashboard/perawat/manajemen-user" 
+        class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors"
+        :class="route.path === '/dashboard/perawat/manajemen-user' ? 'bg-mint text-primary' : 'text-gray-text hover:bg-gray-50 hover:text-dark'"
+      >
+        <Users class="w-5 h-5" />
+        Manajemen User
       </router-link>
     </nav>
 
@@ -62,7 +81,7 @@
 
 <script setup>
 import { useRoute, useRouter } from 'vue-router'
-import { LayoutDashboard, Users, Activity, LogOut } from 'lucide-vue-next'
+import { LayoutDashboard, ListOrdered, ClipboardCheck, UserPlus, Users, LogOut } from 'lucide-vue-next'
 
 // Props `isOpen` digunakan buat ngatur Sidebar kebuka/ketutup di mode mobile (HP)
 defineProps({
@@ -84,6 +103,8 @@ const router = useRouter()
 const logout = () => {
   const confirmLogout = confirm('Apakah Anda yakin ingin keluar?')
   if (confirmLogout) {
+    localStorage.removeItem('isAuthenticated')
+    localStorage.removeItem('userRole')
     router.push('/login')
   }
 }

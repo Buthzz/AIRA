@@ -321,7 +321,7 @@
             </div>
 
             <div class="mt-8 flex flex-col sm:flex-row justify-center gap-3">
-              <button @click="$router.push('/dashboard/antrean')" class="bg-primary hover:bg-primary-hover text-white px-6 py-3 rounded-xl font-bold transition-all shadow-lg shadow-primary/20 active:scale-95">
+              <button @click="$router.push('/dashboard/pasien/antrean')" class="bg-primary hover:bg-primary-hover text-white px-6 py-3 rounded-xl font-bold transition-all shadow-lg shadow-primary/20 active:scale-95">
                 Pantau Live Antrean
               </button>
               <button @click="$router.push('/')" class="bg-gray-100 hover:bg-gray-200 text-dark px-6 py-3 rounded-xl font-bold transition-colors">

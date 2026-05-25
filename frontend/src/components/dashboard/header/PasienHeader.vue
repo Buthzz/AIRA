@@ -16,7 +16,7 @@
         <span class="absolute top-1.5 right-1.5 w-2 h-2 bg-danger rounded-full border-2 border-white"></span>
       </button>
       
-      <div @click="$router.push('/dashboard/profil')" class="flex items-center gap-3 pl-4 sm:pl-6 border-l border-light-border cursor-pointer group">
+      <div @click="$router.push('/dashboard/pasien/profil')" class="flex items-center gap-3 pl-4 sm:pl-6 border-l border-light-border cursor-pointer group">
         <div class="w-8 h-8 bg-mint text-primary rounded-full flex items-center justify-center font-bold text-sm">A</div>
         <div class="hidden sm:block text-left">
           <p class="text-sm font-bold text-dark group-hover:text-primary transition-colors leading-none mb-1">Amanda</p>

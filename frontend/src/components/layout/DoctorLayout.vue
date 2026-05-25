@@ -1,6 +1,6 @@
 <!-- Struktur utama UI komponen ini -->
 <template>
-  <div class="min-h-screen bg-[#F8FAFC] font-manrope flex flex-col md:flex-row">
+  <div class="h-screen overflow-hidden bg-[#F8FAFC] font-manrope flex flex-col md:flex-row">
     <!-- Overlay for mobile sidebar -->
     <div v-if="isMobileMenuOpen" class="fixed inset-0 bg-dark/20 z-40 md:hidden" @click="isMobileMenuOpen = false"></div>
 
@@ -35,10 +35,14 @@ const isMobileMenuOpen = ref(false)
 
 const pageTitle = computed(() => {
   const name = route.name
-  if (name === 'DoctorHome') return 'Ringkasan Dokter'
-  if (name === 'DoctorJadwal') return 'Jadwal Praktik'
-  if (name === 'DoctorPasien') return 'Daftar Pasien'
-  if (name === 'DoctorRekamMedis') return 'Rekam Medis'
+  if (name === 'DoctorHome') return 'Dashboard'
+  if (name === 'DoctorAntrean') return 'Antrean Pasien'
+  if (name === 'DoctorJadwal') return 'Jadwal Praktik Dokter'
+  if (name === 'DoctorPasien') return 'Database Pasien'
+  if (name === 'DoctorLaporan') return 'Laporan & Statistik'
+  if (name === 'DoctorProfil') return 'Doctor Profile'
+  if (name === 'DoctorSettings') return 'Pengaturan'
+  if (name === 'DoctorBantuan') return 'Bantuan'
   return 'Doctor Panel'
 })
 </script>

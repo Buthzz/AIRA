@@ -189,21 +189,22 @@ const form = ref({
 const showPassword = ref(false)
 const rememberMe = ref(false)
 
-// Fungsi utama pas form disubmit
-// TODO (Backend): Nanti fetch api POST /login di sini, dapetin token, baru redirect berdasarkan Role-nya
 const handleLogin = () => {
   console.log('Login disubmit:', form.value)
   // Logika sederhana buat demonstrasi role (sementara sebelum ada DB)
+  let role = 'pasien'
   if (form.value.emailOrNik === 'admin@demo.com') {
-    router.push('/admin')
+    role = 'admin'
   } else if (form.value.emailOrNik === 'dokter@demo.com') {
-    router.push('/doctor')
+    role = 'dokter'
   } else if (form.value.emailOrNik === 'perawat@demo.com') {
-    router.push('/nurse')
-  } else {
-    // Default diarahkan ke dashboard pasien
-    router.push('/dashboard')
+    role = 'perawat'
   }
+  
+  localStorage.setItem('isAuthenticated', 'true')
+  localStorage.setItem('userRole', role)
+  
+  router.push(`/dashboard/${role}`)
 }
 
 // Fungsi jalan pintas buat auto-fill login sesuai role untuk testing backend

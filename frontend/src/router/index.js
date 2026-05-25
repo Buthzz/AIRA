@@ -33,6 +33,10 @@ const routes = [
   },
   {
     path: '/dashboard',
+    redirect: '/login'
+  },
+  {
+    path: '/dashboard/pasien',
     component: DashboardLayout,
     children: [
       {
@@ -73,35 +77,120 @@ const routes = [
     ]
   },
   {
-    path: '/doctor',
+    path: '/dashboard/dokter',
     component: DoctorLayout,
     children: [
       {
         path: '',
         name: 'DoctorHome',
         component: () => import('../views/dashboard/dokter/DoctorHome.vue')
+      },
+      {
+        path: 'antrean',
+        name: 'DoctorAntrean',
+        component: () => import('../views/dashboard/dokter/DoctorAntrean.vue')
+      },
+      {
+        path: 'jadwal',
+        name: 'DoctorJadwal',
+        component: () => import('../views/dashboard/dokter/DoctorJadwal.vue')
+      },
+      {
+        path: 'pasien',
+        name: 'DoctorPasien',
+        component: () => import('../views/dashboard/dokter/DoctorPasien.vue')
+      },
+      {
+        path: 'laporan',
+        name: 'DoctorLaporan',
+        component: () => import('../views/dashboard/dokter/DoctorLaporan.vue')
+      },
+      {
+        path: 'profil',
+        name: 'DoctorProfil',
+        component: () => import('../views/dashboard/dokter/DoctorProfil.vue')
+      },
+      {
+        path: 'settings',
+        name: 'DoctorSettings',
+        component: () => import('../views/dashboard/dokter/DoctorSettings.vue')
+      },
+      {
+        path: 'bantuan',
+        name: 'DoctorBantuan',
+        component: () => import('../views/dashboard/dokter/DoctorBantuan.vue')
       }
     ]
   },
   {
-    path: '/nurse',
+    path: '/dashboard/perawat',
     component: NurseLayout,
     children: [
       {
         path: '',
         name: 'NurseHome',
         component: () => import('../views/dashboard/perawat/NurseHome.vue')
+      },
+      {
+        path: 'antrean',
+        name: 'NurseAntrean',
+        component: () => import('../views/dashboard/perawat/NurseAntrean.vue')
+      },
+      {
+        path: 'verifikasi',
+        name: 'NurseVerifikasi',
+        component: () => import('../views/dashboard/perawat/NurseVerifikasi.vue')
+      },
+      {
+        path: 'pendaftaran',
+        name: 'NursePendaftaran',
+        component: () => import('../views/dashboard/perawat/NursePendaftaran.vue')
+      },
+      {
+        path: 'manajemen-user',
+        name: 'NurseManajemenUser',
+        component: () => import('../views/dashboard/perawat/NurseManajemenUser.vue')
       }
     ]
   },
   {
-    path: '/admin',
+    path: '/dashboard/admin',
     component: AdminLayout,
     children: [
       {
         path: '',
         name: 'AdminHome',
         component: () => import('../views/dashboard/admin/AdminHome.vue')
+      },
+      {
+        path: 'users',
+        name: 'AdminUsers',
+        component: () => import('../views/dashboard/admin/AdminUsers.vue')
+      },
+      {
+        path: 'poli',
+        name: 'AdminPoli',
+        component: () => import('../views/dashboard/admin/AdminPoli.vue')
+      },
+      {
+        path: 'jadwal',
+        name: 'AdminJadwal',
+        component: () => import('../views/dashboard/admin/AdminJadwal.vue')
+      },
+      {
+        path: 'settings',
+        name: 'AdminSettings',
+        component: () => import('../views/dashboard/admin/AdminSettings.vue')
+      },
+      {
+        path: 'laporan',
+        name: 'AdminLaporan',
+        component: () => import('../views/dashboard/admin/AdminLaporan.vue')
+      },
+      {
+        path: 'edukasi',
+        name: 'AdminEdukasi',
+        component: () => import('../views/dashboard/admin/AdminEdukasi.vue')
       }
     ]
   },
@@ -120,6 +209,49 @@ const router = createRouter({
     // Selalu paksa scroll ke paling atas (halaman awal) pas ganti route / refresh
     return { top: 0 }
   },
+})
+
+router.beforeEach((to, from, next) => {
+  const isAuthenticated = localStorage.getItem('isAuthenticated') === 'true'
+  const userRole = localStorage.getItem('userRole')
+
+  // Tangani akses langsung ke /dashboard atau /dashboard/
+  if (to.path === '/dashboard' || to.path === '/dashboard/') {
+    if (isAuthenticated && userRole) {
+      return next({ path: `/dashboard/${userRole}` })
+    } else {
+      return next({ name: 'Login' })
+    }
+  }
+
+  // Cek apakah route ini termasuk ke dalam dashboard
+  if (to.path.startsWith('/dashboard')) {
+    // Jika tidak terautentikasi, paksa masuk ke login
+    if (!isAuthenticated) {
+      return next({ name: 'Login' })
+    }
+
+    // Jika terautentikasi, periksa kesesuaian role
+    if (to.path.startsWith('/dashboard/admin') && userRole !== 'admin') {
+      return next({ path: `/dashboard/${userRole}` })
+    }
+    if (to.path.startsWith('/dashboard/dokter') && userRole !== 'dokter') {
+      return next({ path: `/dashboard/${userRole}` })
+    }
+    if (to.path.startsWith('/dashboard/perawat') && userRole !== 'perawat') {
+      return next({ path: `/dashboard/${userRole}` })
+    }
+    if (to.path.startsWith('/dashboard/pasien') && userRole !== 'pasien') {
+      return next({ path: `/dashboard/${userRole}` })
+    }
+  }
+
+  // Jika user sudah login dan mencoba mengakses halaman login/register, redirect ke dashboard masing-masing
+  if (isAuthenticated && (to.name === 'Login' || to.name === 'Register')) {
+    return next({ path: `/dashboard/${userRole}` })
+  }
+
+  next()
 })
 
 export default router
