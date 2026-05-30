@@ -84,9 +84,11 @@
           </div>
 
           <!-- Submit -->
-          <button id="btn-register-submit"
+          <p v-if="errorMessage" class="text-red-600 text-xs mb-3">{{ errorMessage }}</p>
+          <p v-if="successMessage" class="text-green-600 text-xs mb-3">{{ successMessage }}</p>
+          <button id="btn-register-submit" type="button" @click="handleRegister" :disabled="isSubmitting"
             class="w-full bg-action hover:bg-action-hover text-white font-semibold py-2.5 rounded-lg transition-all duration-300 hover:shadow-lg hover:shadow-action/30 active:scale-[0.98] flex items-center justify-center gap-2 text-sm">
-            Buat Akun Pasien
+            {{ isSubmitting ? 'Memproses...' : 'Buat Akun Pasien' }}
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
           </button>
           <p class="text-center text-xs text-gray-text mt-3">
@@ -184,8 +186,12 @@
  */
 
 import { ref } from 'vue'
+import { useRouter } from 'vue-router'
 import Navbar from '../components/layout/Navbar.vue'
 import Footer from '../components/layout/Footer.vue'
+
+const router = useRouter()
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'
 
 // State form utama buat nyimpen input pendaftaran dari user
 const form = ref({
@@ -200,4 +206,43 @@ const form = ref({
 // State untuk toggle mata (hide/show) password
 const showPassword = ref(false)
 const showConfirmPassword = ref(false)
+const isSubmitting = ref(false)
+const errorMessage = ref('')
+const successMessage = ref('')
+
+const handleRegister = async () => {
+  errorMessage.value = ''
+  successMessage.value = ''
+
+  if (!form.value.namaLengkap || !form.value.nik || !form.value.email || !form.value.password) {
+    errorMessage.value = 'Nama, NIK, email, dan password wajib diisi.'
+    return
+  }
+
+  isSubmitting.value = true
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/register`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify(form.value),
+    })
+
+    const result = await response.json()
+
+    if (!response.ok) {
+      const firstError = result?.errors ? Object.values(result.errors)[0]?.[0] : null
+      throw new Error(firstError || result?.message || 'Registrasi gagal.')
+    }
+
+    successMessage.value = 'Registrasi berhasil. Mengarahkan ke halaman login...'
+    setTimeout(() => router.push('/login'), 1200)
+  } catch (error) {
+    errorMessage.value = error.message || 'Terjadi kesalahan saat registrasi.'
+  } finally {
+    isSubmitting.value = false
+  }
+}
 </script>

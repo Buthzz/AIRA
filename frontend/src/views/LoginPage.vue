@@ -105,13 +105,15 @@
                 </label>
                 <a href="#" class="text-xs text-action hover:text-primary font-semibold transition-colors">Lupa Kata Sandi?</a>
               </div>
+              <p v-if="errorMessage" class="text-red-600 text-xs mb-3">{{ errorMessage }}</p>
 
               <button
                 type="submit"
                 id="btn-login-submit"
+                :disabled="isSubmitting"
                 class="w-full bg-action hover:bg-action-hover text-white font-semibold py-2.5 rounded-lg transition-all duration-300 hover:shadow-lg hover:shadow-action/30 active:scale-[0.98] text-sm"
               >
-                Masuk
+                {{ isSubmitting ? 'Memproses...' : 'Masuk' }}
               </button>
             </form>
 
@@ -177,6 +179,7 @@ import Footer from '../components/layout/Footer.vue'
 
 // Inisialisasi router buat navigasi setelah berhasil login
 const router = useRouter()
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'
 
 // State form buat nampung inputan user (Email/NIK dan Password)
 // Ini yang bakal dikirim ke API backend pas tombol "Masuk" diklik.
@@ -188,23 +191,44 @@ const form = ref({
 // State UI buat nampilin/nyembunyiin password & nyimpen preferensi remember me
 const showPassword = ref(false)
 const rememberMe = ref(false)
+const isSubmitting = ref(false)
+const errorMessage = ref('')
 
-const handleLogin = () => {
-  console.log('Login disubmit:', form.value)
-  // Logika sederhana buat demonstrasi role (sementara sebelum ada DB)
-  let role = 'pasien'
-  if (form.value.emailOrNik === 'admin@demo.com') {
-    role = 'admin'
-  } else if (form.value.emailOrNik === 'dokter@demo.com') {
-    role = 'dokter'
-  } else if (form.value.emailOrNik === 'perawat@demo.com') {
-    role = 'perawat'
+const handleLogin = async () => {
+  errorMessage.value = ''
+  isSubmitting.value = true
+
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/login`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({
+        emailOrNik: form.value.emailOrNik,
+        password: form.value.password,
+      }),
+    })
+
+    const result = await response.json()
+
+    if (!response.ok) {
+      const firstError = result?.errors ? Object.values(result.errors)[0]?.[0] : null
+      throw new Error(firstError || result?.message || 'Login gagal.')
+    }
+
+    const role = result?.data?.user?.role || 'pasien'
+    localStorage.setItem('isAuthenticated', 'true')
+    localStorage.setItem('userRole', role)
+    localStorage.setItem('userData', JSON.stringify(result?.data?.user || {}))
+    localStorage.setItem('patientData', JSON.stringify(result?.data?.patient || {}))
+    router.push(`/dashboard/${role}`)
+  } catch (error) {
+    errorMessage.value = error.message || 'Terjadi kesalahan saat login.'
+  } finally {
+    isSubmitting.value = false
   }
-  
-  localStorage.setItem('isAuthenticated', 'true')
-  localStorage.setItem('userRole', role)
-  
-  router.push(`/dashboard/${role}`)
 }
 
 // Fungsi jalan pintas buat auto-fill login sesuai role untuk testing backend

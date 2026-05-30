@@ -77,11 +77,24 @@
       </button>
     </div>
   </aside>
+  <ConfirmModal
+    :show="showLogoutModal"
+    title="Konfirmasi Logout"
+    message="Apakah Anda yakin ingin keluar dari akun?"
+    confirm-text="Keluar"
+    cancel-text="Batal"
+    :loading="isLoggingOut"
+    @cancel="showLogoutModal = false"
+    @confirm="confirmLogout"
+  />
 </template>
 
 <script setup>
+import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { LayoutDashboard, ListOrdered, ClipboardCheck, UserPlus, Users, LogOut } from 'lucide-vue-next'
+import { logoutUser } from '../../../utils/auth'
+import ConfirmModal from '../../shared/ConfirmModal.vue'
 
 // Props `isOpen` digunakan buat ngatur Sidebar kebuka/ketutup di mode mobile (HP)
 defineProps({
@@ -97,15 +110,20 @@ defineProps({
 const route = useRoute()
 // Pakai useRouter buat action pindah halaman (misal abis logout)
 const router = useRouter()
+const showLogoutModal = ref(false)
+const isLoggingOut = ref(false)
 
 // Fungsi logout untuk Perawat
 // TODO (Backend): Hapus kredensial/session perawat dan pindah ke /login
-const logout = () => {
-  const confirmLogout = confirm('Apakah Anda yakin ingin keluar?')
-  if (confirmLogout) {
-    localStorage.removeItem('isAuthenticated')
-    localStorage.removeItem('userRole')
-    router.push('/login')
-  }
+const logout = async () => {
+  showLogoutModal.value = true
+}
+
+const confirmLogout = async () => {
+  isLoggingOut.value = true
+  await logoutUser()
+  isLoggingOut.value = false
+  showLogoutModal.value = false
+  router.push('/login')
 }
 </script>
