@@ -1,6 +1,27 @@
 <!-- Struktur utama UI komponen ini -->
 <template>
   <div class="flex flex-col min-h-screen bg-background">
+    <transition name="toast">
+      <div
+        v-if="toast.show"
+        class="fixed top-24 right-4 z-50 max-w-sm w-[calc(100%-2rem)] bg-red-50 border border-red-200 text-red-700 rounded-xl shadow-lg p-4"
+        role="alert"
+        aria-live="assertive"
+      >
+        <div class="flex items-start justify-between gap-3">
+          <p class="text-sm font-medium leading-relaxed">{{ toast.message }}</p>
+          <button
+            type="button"
+            class="text-red-500 hover:text-red-700 text-lg leading-none"
+            @click="hideToast"
+            aria-label="Tutup notifikasi"
+          >
+            &times;
+          </button>
+        </div>
+      </div>
+    </transition>
+
     <Navbar />
 
     <main class="pt-[88px] pb-12 flex-1 section-container max-w-3xl w-full mx-auto">
@@ -423,6 +444,11 @@ const booking = ref({
   payment: '',
 });
 const bookingResult = ref(null);
+const toast = ref({
+  show: false,
+  message: '',
+});
+let toastTimer = null;
 
 const patientDataLocal = ref({});
 const userDataLocal = ref({});
@@ -468,25 +494,51 @@ const selectPatient = (type) => {
   booking.value.patientType = type;
 };
 
+const hideToast = () => {
+  toast.value.show = false;
+  toast.value.message = '';
+  if (toastTimer) {
+    clearTimeout(toastTimer);
+    toastTimer = null;
+  }
+};
+
+const showToast = (message) => {
+  if (toastTimer) clearTimeout(toastTimer);
+  toast.value.message = message;
+  toast.value.show = true;
+  toastTimer = setTimeout(() => {
+    hideToast();
+  }, 3500);
+};
+
 // Fungsi submit akhir (Step 4 -> Step 5)
 // TODO (Backend): Ganti setTimeout ini dengan axios.post('/api/antrean', booking.value)
 const submitBooking = async () => {
-  const patientData = JSON.parse(localStorage.getItem('patientData') || '{}');
-  const patientId = patientData?.id;
-  if (!patientId) return;
+  try {
+    const patientData = JSON.parse(localStorage.getItem('patientData') || '{}');
+    const patientId = patientData?.id;
 
-  const result = await fetchJson(`${API_BASE_URL}/api/patient/doctor-schedules/choose`, {
-    method: 'POST',
-    body: JSON.stringify({
-      doctor_schedule_id: Number(booking.value.selectedScheduleId),
-      appointment_date: booking.value.appointmentDate,
-      patient_id: patientId,
-    }),
-  });
+    if (!patientId) {
+      showToast('Data pasien tidak ditemukan. Silakan login ulang lalu coba lagi.');
+      return;
+    }
 
-  bookingResult.value = result?.data || null;
-  step.value = 4;
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+    const result = await fetchJson(`${API_BASE_URL}/api/patient/doctor-schedules/choose`, {
+      method: 'POST',
+      body: JSON.stringify({
+        doctor_schedule_id: Number(booking.value.selectedScheduleId),
+        appointment_date: booking.value.appointmentDate,
+        patient_id: patientId,
+      }),
+    });
+
+    bookingResult.value = result?.data || null;
+    step.value = 4;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  } catch (error) {
+    showToast(error?.message || 'Terjadi kesalahan saat mengambil antrean. Silakan coba lagi.');
+  }
 };
 const selectedScheduleContext = ref(null);
 
@@ -575,5 +627,15 @@ onMounted(() => {
 .scrollbar-hide {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+.toast-enter-active,
+.toast-leave-active {
+  transition: all 0.25s ease;
+}
+.toast-enter-from,
+.toast-leave-to {
+  opacity: 0;
+  transform: translateY(-10px);
 }
 </style>
