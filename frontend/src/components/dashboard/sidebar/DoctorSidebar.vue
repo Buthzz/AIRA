@@ -109,8 +109,8 @@
           <img src="/images/logo-rs.jpg" alt="Avatar" class="w-full h-full object-cover" />
         </div>
         <div class="flex-1 min-w-0">
-          <p class="text-sm font-semibold text-dark truncate group-hover:text-primary transition-colors">dr. Hendra</p>
-          <p class="text-xs text-gray-text truncate">Sp. Penyakit Dalam</p>
+          <p class="text-sm font-semibold text-dark truncate group-hover:text-primary transition-colors">{{ doctorName }}</p>
+          <p class="text-xs text-gray-text truncate">{{ doctorSpecialty }}</p>
         </div>
       </router-link>
     </div>
@@ -128,16 +128,20 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { LayoutDashboard, ClipboardList, Calendar, Users, FileBarChart, Settings, CircleHelp, Megaphone, LogOut } from 'lucide-vue-next'
-import { logoutUser } from '../../../utils/auth'
+import { logoutUser, getUserData } from '../../../utils/auth'
 import ConfirmModal from '../../shared/ConfirmModal.vue'
 
 const route = useRoute()
 const router = useRouter()
 const showLogoutModal = ref(false)
 const isLoggingOut = ref(false)
+
+const userData = getUserData()
+const doctorName = computed(() => userData?.name || 'dr. Hendra')
+const doctorSpecialty = computed(() => userData?.specialty || 'Sp. Penyakit Dalam')
 
 const logout = async () => {
   showLogoutModal.value = true

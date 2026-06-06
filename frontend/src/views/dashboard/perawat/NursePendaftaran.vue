@@ -19,7 +19,7 @@
       <div class="flex gap-3">
         <div class="bg-white border border-light-border rounded-xl px-4 py-2 flex items-center gap-2 text-sm">
           <Calendar class="w-4 h-4 text-primary" />
-          <span class="font-medium text-dark">Senin, 12 Oktober 2023</span>
+          <span class="font-medium text-dark">{{ todayDate }}</span>
         </div>
       </div>
     </div>
@@ -91,12 +91,7 @@
                 <label class="block text-sm font-semibold text-dark mb-1.5">Poli Tujuan <span class="text-error">*</span></label>
                 <select v-model="form.poli" class="w-full px-4 py-2.5 text-sm border border-light-border rounded-xl focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all bg-white">
                   <option value="">Pilih Poli</option>
-                  <option>Poli Umum</option>
-                  <option>Poli Gigi</option>
-                  <option>Poli Kandungan</option>
-                  <option>Poli Jantung</option>
-                  <option>Poli Penyakit Dalam</option>
-                  <option>Poli Anak</option>
+                  <option v-for="p in poliList" :key="p.id" :value="p.id">{{ p.name }}</option>
                 </select>
               </div>
               <div>
@@ -149,7 +144,7 @@
                 </div>
                 <span class="text-sm font-medium text-dark">Total Terdaftar</span>
               </div>
-              <span class="text-xl font-bold text-primary">18</span>
+              <span class="text-xl font-bold text-primary">{{ statsToday.total }}</span>
             </div>
             <div class="flex items-center justify-between p-3 rounded-xl bg-action/5 border border-action/10">
               <div class="flex items-center gap-3">
@@ -158,7 +153,7 @@
                 </div>
                 <span class="text-sm font-medium text-dark">Walk-in</span>
               </div>
-              <span class="text-xl font-bold text-action">7</span>
+              <span class="text-xl font-bold text-action">{{ statsToday.walkin }}</span>
             </div>
             <div class="flex items-center justify-between p-3 rounded-xl bg-amber-50/50 border border-amber-100">
               <div class="flex items-center gap-3">
@@ -167,7 +162,7 @@
                 </div>
                 <span class="text-sm font-medium text-dark">Online</span>
               </div>
-              <span class="text-xl font-bold text-amber-600">11</span>
+              <span class="text-xl font-bold text-amber-600">{{ statsToday.online }}</span>
             </div>
           </div>
         </div>
@@ -199,34 +194,87 @@
         </div>
       </div>
     </div>
+    <div v-if="toast.show" class="fixed top-20 right-6 z-50 bg-dark text-white px-5 py-3.5 rounded-xl shadow-xl flex items-center gap-3 transition-all">
+      <p class="text-sm font-medium">{{ toast.message }}</p>
+    </div>
   </div>
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { Calendar, UserPlus, Send, UsersRound, CircleCheck, Smartphone, Info } from 'lucide-vue-next'
+import { api } from '../../../utils/api'
+
+const todayDate = computed(() => {
+  return new Date().toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })
+})
 
 const form = ref({
   name: '', nik: '', dob: '', gender: '', phone: '', address: '',
   poli: '', jenis: '', bpjsNo: '', insuranceName: '', keluhan: ''
 })
 
-const recentRegistrations = ref([
-  { id: 1, name: 'Budi Santoso', poli: 'Poli Umum', time: '08:15', jenis: 'BPJS', initials: 'BS', avatarBg: 'bg-primary/10 text-primary' },
-  { id: 2, name: 'Siti Rahayu', poli: 'Poli Gigi', time: '08:30', jenis: 'Umum', initials: 'SR', avatarBg: 'bg-action/10 text-action' },
-  { id: 3, name: 'Ahmad Fauzi', poli: 'Poli Umum', time: '08:45', jenis: 'BPJS', initials: 'AF', avatarBg: 'bg-amber-50 text-amber-600' },
-])
+const submitting = ref(false)
+const poliList = ref([])
+const recentRegistrations = ref([])
+const toast = ref({ show: false, message: '' })
+const statsToday = ref({ total: 0, walkin: 0, online: 0 })
+
+const fetchData = async () => {
+  try {
+    const [poliRes, statsRes] = await Promise.all([
+      api.get('/api/polis'),
+      api.get('/api/queue/stats', { appointment_date: new Date().toISOString().split('T')[0] }).catch(() => ({ data: {} })),
+    ])
+    const poliData = poliRes?.data || poliRes?.poli || []
+    poliList.value = poliData.map(p => ({ id: p.id, name: p.name }))
+    const s = statsRes?.data || {}
+    statsToday.value = {
+      total: (s.registered || 0) + (s.waiting || 0) + (s.called || 0) + (s.in_progress || 0) + (s.done || 0),
+      walkin: s.walk_in || s.walkin || 0,
+      online: s.online || 0,
+    }
+  } catch (e) {
+    console.error('Gagal fetch data:', e)
+  }
+}
 
 const resetForm = () => {
   form.value = { name: '', nik: '', dob: '', gender: '', phone: '', address: '', poli: '', jenis: '', bpjsNo: '', insuranceName: '', keluhan: '' }
 }
 
-const submitForm = () => {
+const showToast = (message) => {
+  toast.value = { show: true, message }
+  setTimeout(() => { toast.value.show = false }, 3000)
+}
+
+const submitForm = async () => {
   if (!form.value.name || !form.value.nik || !form.value.poli || !form.value.jenis || !form.value.keluhan) {
-    alert('Mohon lengkapi semua field yang wajib diisi (*)')
+    showToast('Mohon lengkapi semua field yang wajib diisi (*)')
     return
   }
-  alert(`Pasien ${form.value.name} berhasil didaftarkan ke ${form.value.poli}! (TODO: API POST)`)
-  resetForm()
+  submitting.value = true
+  try {
+    await api.post('/api/queue/walk-in/register', {
+      name: form.value.name,
+      nik: form.value.nik,
+      date_of_birth: form.value.dob || null,
+      gender: form.value.gender || null,
+      phone: form.value.phone || null,
+      address: form.value.address || null,
+      poli_id: form.value.poli,
+      jenis: form.value.jenis || 'Umum',
+      bpjs_no: form.value.bpjsNo || null,
+      keluhan: form.value.keluhan,
+    })
+    showToast(`Pasien ${form.value.name} berhasil didaftarkan!`)
+    resetForm()
+  } catch (e) {
+    showToast('Gagal: ' + e.message)
+  } finally {
+    submitting.value = false
+  }
 }
+
+onMounted(fetchData)
 </script>

@@ -143,9 +143,11 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
 import { ChevronRight } from 'lucide-vue-next'
+import { api, getUserData } from '../../../utils/api'
 
+const userData = getUserData()
 const activeTab = ref('account')
 const tabs = [
   { id: 'account', label: 'Account Preferences' },
@@ -154,11 +156,20 @@ const tabs = [
   { id: 'theme', label: 'Theme & Appearance' }
 ]
 
-const profile = ref({ name: 'Dr. Sarah Jenkins', specialization: 'Cardiology', email: 's.jenkins@rsrahmanrahim.com', phone: '+62 812-3456-7890' })
+const profile = ref({ name: userData?.name || '', specialization: '', email: userData?.email || '', phone: userData?.phone || '' })
 const regional = ref({ language: 'Bahasa Indonesia', timezone: '(GMT+07:00) Jakarta' })
 
 const notifications = ref([
   { id: 1, title: 'Appointment Reminders', desc: 'Receive notifications for upcoming patient appointments.', enabled: true },
   { id: 2, title: 'Lab Results Alerts', desc: 'Get instant alerts when new lab results are available.', enabled: true }
 ])
+
+onMounted(() => {
+  profile.value = {
+    name: userData?.name || '',
+    email: userData?.email || '',
+    phone: userData?.phone || '',
+    specialization: userData?.specialization || '',
+  }
+})
 </script>

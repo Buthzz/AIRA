@@ -197,6 +197,7 @@ const fetchJson = async (url, options = {}) => {
       'Content-Type': 'application/json',
       Accept: 'application/json',
     },
+    credentials: 'include',
     ...options,
   });
 
@@ -224,24 +225,34 @@ const loadActiveQueue = async () => {
   }
 };
 
-// Handler saat pasien klik tombol "Unduh Tiket"
-// TODO (Backend): Tambahkan fungsi generate PDF tiket sungguhan menggunakan library eksternal
 const downloadTicket = () => {
-  showToast('Mengunduh tiket antrean digital (PDF)...', 'success');
-};
+  if (!activeQueueRaw.value?.id) {
+    showToast('Data antrean tidak ditemukan.', 'error')
+    return
+  }
+  showToast('Mengunduh tiket antrean digital...', 'success')
+  window.open(`${API_BASE_URL}/api/queue/${activeQueueRaw.value.id}/ticket`, '_blank')
+}
 
-// Handler saat pasien klik "Batalkan Antrean"
-// Minta konfirmasi browser, kalau OK baru panggil API pembatalan
-// TODO (Backend): Buat endpoint PATCH/PUT untuk mengubah status antrean menjadi 'dibatalkan'
-const cancelQueue = () => {
+const cancelQueue = async () => {
+  if (!activeQueueRaw.value?.id) return
   const confirmCancel = confirm(
     'Apakah Anda yakin ingin membatalkan antrean ini? Tindakan ini tidak dapat diurungkan.',
-  );
-  if (confirmCancel) {
-    showToast('Antrean berhasil dibatalkan.', 'success');
-    // In real app, call API then redirect
+  )
+  if (!confirmCancel) return
+  try {
+    await fetch(`${API_BASE_URL}/api/queue/${activeQueueRaw.value.id}/status`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ status: 'cancelled' }),
+    })
+    showToast('Antrean berhasil dibatalkan.', 'success')
+    activeQueueRaw.value = null
+  } catch (e) {
+    showToast('Gagal membatalkan antrean.', 'error')
   }
-};
+}
 
 onMounted(loadActiveQueue);
 </script>

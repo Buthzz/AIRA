@@ -90,11 +90,14 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { LayoutDashboard, ListOrdered, ClipboardCheck, UserPlus, Users, LogOut } from 'lucide-vue-next'
-import { logoutUser } from '../../../utils/auth'
+import { logoutUser, getUserData } from '../../../utils/auth'
 import ConfirmModal from '../../shared/ConfirmModal.vue'
+
+const userData = getUserData()
+const nurseNameSidebar = computed(() => userData?.name || 'Ns. Perawat')
 
 // Props `isOpen` digunakan buat ngatur Sidebar kebuka/ketutup di mode mobile (HP)
 defineProps({

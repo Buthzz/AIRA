@@ -82,6 +82,17 @@
       </router-link>
     </nav>
 
+    <!-- User Info -->
+    <div class="px-4 pb-4 shrink-0">
+      <div class="flex items-center gap-3 px-3 py-2.5 rounded-xl border border-transparent hover:border-light-border hover:bg-gray-50 transition-all">
+        <div class="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center font-bold text-primary">{{ adminInitial }}</div>
+        <div class="flex-1 min-w-0">
+          <p class="text-sm font-semibold text-dark truncate">{{ adminName }}</p>
+          <p class="text-xs text-gray-text truncate">Super Admin</p>
+        </div>
+      </div>
+    </div>
+
     <!-- Logout -->
     <div class="p-4 border-t border-light-border shrink-0">
       <button @click="logout" class="flex items-center gap-3 px-3 py-2.5 w-full rounded-lg text-sm font-medium text-danger hover:bg-red-50 transition-colors">
@@ -103,11 +114,15 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { LayoutDashboard, Users, CalendarDays, Settings, LogOut, BookOpen, Building2, FileBarChart } from 'lucide-vue-next'
-import { logoutUser } from '../../../utils/auth'
+import { logoutUser, getUserData } from '../../../utils/auth'
 import ConfirmModal from '../../shared/ConfirmModal.vue'
+
+const userData = getUserData()
+const adminName = computed(() => userData?.name || 'Administrator')
+const adminInitial = computed(() => adminName.value.charAt(0).toUpperCase())
 
 // Props `isOpen` digunakan buat ngatur Sidebar kebuka/ketutup di mode mobile (HP)
 defineProps({

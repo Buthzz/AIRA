@@ -34,10 +34,7 @@
             <UsersRound class="w-5 h-5 text-primary" />
           </div>
         </div>
-        <p class="text-3xl font-bold text-dark">1,248</p>
-        <span class="text-xs font-semibold text-action flex items-center gap-1 mt-1">
-          <TrendingUp class="w-3 h-3" /> +12 bulan ini
-        </span>
+        <p class="text-3xl font-bold text-dark">{{ statTotal }}</p>
       </div>
 
       <div class="bg-mint rounded-2xl p-5 border border-primary/10 shadow-sm hover:shadow-md transition-shadow">
@@ -47,7 +44,7 @@
             <ShieldCheck class="w-5 h-5 text-action" />
           </div>
         </div>
-        <p class="text-3xl font-bold text-dark">24</p>
+        <p class="text-3xl font-bold text-dark">{{ statAdmin }}</p>
         <span class="text-xs text-gray-text font-medium">Sistem Admin & Manajer</span>
       </div>
 
@@ -58,7 +55,7 @@
             <Stethoscope class="w-5 h-5 text-amber-600" />
           </div>
         </div>
-        <p class="text-3xl font-bold text-dark">156</p>
+        <p class="text-3xl font-bold text-dark">{{ statDokter }}</p>
         <span class="text-xs text-gray-text font-medium">Spesialis & Umum</span>
       </div>
 
@@ -69,7 +66,7 @@
             <ClipboardList class="w-5 h-5 text-primary" />
           </div>
         </div>
-        <p class="text-3xl font-bold text-dark">842</p>
+        <p class="text-3xl font-bold text-dark">{{ statPerawat }}</p>
         <span class="text-xs text-gray-text font-medium">Perawat & Staf Klinis</span>
       </div>
     </div>
@@ -130,16 +127,16 @@
               </td>
               <td class="px-5 py-4 text-center">
                 <span class="inline-flex px-3 py-1 rounded-full text-xs font-bold" :class="roleClass(user.role)">
-                  {{ user.role }}
+                  {{ roleLabels[user.role] || user.role }}
                 </span>
               </td>
               <td class="px-5 py-4">
-                <p class="font-medium text-dark">{{ user.unit }}</p>
+                <p class="font-medium text-dark">{{ user.role === 'dokter' ? 'Dokter' : user.role === 'admin' ? 'Sistem Admin' : user.role === 'perawat' ? 'Perawat' : 'Pasien' }}</p>
               </td>
               <td class="px-5 py-4 text-center">
                 <span class="inline-flex items-center gap-1.5 text-xs font-semibold">
-                  <span class="w-2 h-2 rounded-full" :class="user.status === 'Aktif' ? 'bg-action' : 'bg-amber-500'"></span>
-                  {{ user.status }}
+                  <span class="w-2 h-2 rounded-full" :class="user.is_active ? 'bg-action' : 'bg-amber-500'"></span>
+                  {{ user.is_active ? 'Aktif' : 'Nonaktif' }}
                 </span>
               </td>
               <td class="px-5 py-4">
@@ -204,15 +201,15 @@
                 <label class="block text-sm font-semibold text-dark mb-1.5">Role</label>
                 <select v-model="form.role" class="w-full px-4 py-2.5 text-sm border border-light-border rounded-xl focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all bg-white">
                   <option value="">Pilih Role</option>
-                  <option>Dokter Spesialis</option>
-                  <option>Sistem Admin</option>
-                  <option>Perawat Kepala</option>
-                  <option>Staff Medis</option>
+                  <option value="admin">Sistem Admin</option>
+                  <option value="dokter">Dokter</option>
+                  <option value="perawat">Perawat</option>
+                  <option value="pasien">Pasien</option>
                 </select>
               </div>
-              <div>
-                <label class="block text-sm font-semibold text-dark mb-1.5">Unit/Departemen</label>
-                <input v-model="form.unit" type="text" placeholder="cth. Poli Jantung" class="w-full px-4 py-2.5 text-sm border border-light-border rounded-xl focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all" />
+              <div v-if="!editingUser">
+                <label class="block text-sm font-semibold text-dark mb-1.5">Password</label>
+                <input v-model="form.password" type="password" placeholder="Min. 8 karakter" class="w-full px-4 py-2.5 text-sm border border-light-border rounded-xl focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all" />
               </div>
             </div>
           </div>
@@ -227,6 +224,9 @@
     </Teleport>
 
     <div v-if="openMenuId !== null" class="fixed inset-0 z-[5]" @click="openMenuId = null"></div>
+    <div v-if="toast.show" class="fixed top-20 right-6 z-50 bg-dark text-white px-5 py-3.5 rounded-xl shadow-xl flex items-center gap-3 transition-all">
+      <p class="text-sm font-medium">{{ toast.message }}</p>
+    </div>
   </div>
 </template>
 
@@ -237,6 +237,7 @@ import {
   Pencil, Trash2, ChevronLeft, ChevronRight, X,
   UsersRound, ShieldCheck, Stethoscope, ClipboardList, TrendingUp
 } from 'lucide-vue-next'
+import { api } from '../../../utils/api'
 
 const searchQuery = ref('')
 const currentPage = ref(1)
@@ -245,25 +246,57 @@ const openMenuId = ref(null)
 const showAddModal = ref(false)
 const showFilterDropdown = ref(false)
 const editingUser = ref(null)
-const form = ref({ name: '', email: '', role: '', unit: '' })
+const loading = ref(false)
+const form = ref({ name: '', email: '', role: '', password: '' })
 
-const users = ref([
-  { id: 1, name: 'Dr. Sarah Wijaya, Sp.JP', email: 'sarah.wijaya@rsrahmanrahim.com', role: 'Dokter Spesialis', unit: 'Poli Jantung', status: 'Aktif', lastLogin: 'Hari ini, 08:30 WIB', initials: 'SW', avatarBg: 'bg-primary/10 text-primary' },
-  { id: 2, name: 'Budi Santoso, S.Kom', email: 'budi.s@rsrahmanrahim.com', role: 'Sistem Admin', unit: 'IT Support', status: 'Aktif', lastLogin: 'Hari ini, 07:15 WIB', initials: 'BS', avatarBg: 'bg-action/10 text-action' },
-  { id: 3, name: 'Siti Aminah, Amd.Kep', email: 'siti.aminah@rsrahmanrahim.com', role: 'Perawat Kepala', unit: 'IGD', status: 'Aktif', lastLogin: 'Kemarin, 22:10 WIB', initials: 'SA', avatarBg: 'bg-amber-50 text-amber-600' },
-  { id: 4, name: 'Dr. Andi Pratama, Sp.PD', email: 'andi.p@rsrahmanrahim.com', role: 'Dokter Spesialis', unit: 'Poli Penyakit Dalam', status: 'Cuti', lastLogin: '12 Okt 2023, 15:45 WIB', initials: 'AP', avatarBg: 'bg-primary/10 text-primary' },
-  { id: 5, name: 'Rina Oktavia, S.Farm', email: 'rina.o@rsrahmanrahim.com', role: 'Staff Medis', unit: 'Farmasi', status: 'Aktif', lastLogin: 'Hari ini, 09:00 WIB', initials: 'RO', avatarBg: 'bg-surface text-primary' },
-  { id: 6, name: 'Ahmad Fauzi, Amd.Kep', email: 'ahmad.f@rsrahmanrahim.com', role: 'Perawat Kepala', unit: 'Rawat Inap', status: 'Aktif', lastLogin: 'Kemarin, 18:30 WIB', initials: 'AF', avatarBg: 'bg-amber-50 text-amber-600' },
-  { id: 7, name: 'Dr. Maya Sari, Sp.OG', email: 'maya.s@rsrahmanrahim.com', role: 'Dokter Spesialis', unit: 'Poli Kandungan', status: 'Aktif', lastLogin: 'Hari ini, 10:15 WIB', initials: 'MS', avatarBg: 'bg-primary/10 text-primary' },
-  { id: 8, name: 'Hendra Kurniawan', email: 'hendra.k@rsrahmanrahim.com', role: 'Sistem Admin', unit: 'IT Support', status: 'Aktif', lastLogin: 'Hari ini, 06:45 WIB', initials: 'HK', avatarBg: 'bg-action/10 text-action' }
-])
+const users = ref([])
+
+const roleLabels = {
+  admin: 'Sistem Admin',
+  dokter: 'Dokter',
+  perawat: 'Perawat',
+  pasien: 'Pasien',
+}
+
+const roleClass = (role) => {
+  switch (role) {
+    case 'admin': return 'bg-action/10 text-action'
+    case 'dokter': return 'bg-primary/10 text-primary'
+    case 'perawat': return 'bg-amber-50 text-amber-600'
+    case 'pasien': return 'bg-gray-100 text-gray-text'
+    default: return 'bg-gray-100 text-gray-text'
+  }
+}
+
+const fetchUsers = async () => {
+  loading.value = true
+  try {
+    const result = await api.get('/api/admin/users')
+    users.value = (result?.data || result?.users || []).map(u => ({
+      id: u.id,
+      name: u.name,
+      email: u.email,
+      role: u.role,
+      is_active: u.is_active,
+      lastLogin: u.updated_at ? new Date(u.updated_at).toLocaleDateString('id-ID') : '-',
+      initials: u.name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase(),
+      avatarBg: u.role === 'dokter' ? 'bg-primary/10 text-primary'
+        : u.role === 'admin' ? 'bg-action/10 text-action'
+        : u.role === 'perawat' ? 'bg-amber-50 text-amber-600'
+        : 'bg-surface text-primary',
+    }))
+  } catch (e) {
+    console.error('Gagal fetch users:', e)
+  } finally {
+    loading.value = false
+  }
+}
 
 const filteredUsers = computed(() => {
   const query = searchQuery.value.toLowerCase()
   return users.value.filter(u =>
     u.name.toLowerCase().includes(query) ||
     u.email.toLowerCase().includes(query) ||
-    u.unit.toLowerCase().includes(query) ||
     u.role.toLowerCase().includes(query)
   )
 })
@@ -276,22 +309,70 @@ const paginatedUsers = computed(() => {
   return filteredUsers.value.slice(start, start + perPage)
 })
 
-const roleClass = (role) => {
-  switch (role) {
-    case 'Dokter Spesialis': return 'bg-primary/10 text-primary'
-    case 'Sistem Admin': return 'bg-action/10 text-action'
-    case 'Perawat Kepala': return 'bg-amber-50 text-amber-600'
-    default: return 'bg-gray-100 text-gray-text'
+const statTotal = computed(() => users.value.length)
+const statAdmin = computed(() => users.value.filter(u => u.role === 'admin').length)
+const statDokter = computed(() => users.value.filter(u => u.role === 'dokter').length)
+const statPerawat = computed(() => users.value.filter(u => u.role === 'perawat').length)
+
+const toggleMenu = (id) => { openMenuId.value = id === openMenuId.value ? null : id }
+
+const closeModal = () => {
+  showAddModal.value = false
+  editingUser.value = null
+  form.value = { name: '', email: '', role: '', password: '' }
+}
+
+const editUser = (user) => {
+  editingUser.value = user
+  form.value = { name: user.name, email: user.email, role: user.role, password: '' }
+  openMenuId.value = null
+  showAddModal.value = true
+}
+
+const saveUser = async () => {
+  try {
+    if (editingUser.value) {
+      const payload = { name: form.value.name, email: form.value.email, role: form.value.role }
+      if (form.value.password) payload.password = form.value.password
+      await api.put(`/api/admin/users/${editingUser.value.id}`, payload)
+      showToast('User berhasil diperbarui!')
+    } else {
+      await api.post('/api/admin/users', {
+        name: form.value.name,
+        email: form.value.email,
+        role: form.value.role,
+        password: form.value.password || 'password',
+      })
+      showToast('User berhasil ditambahkan!')
+    }
+    closeModal()
+    await fetchUsers()
+  } catch (e) {
+    alert(e.message)
   }
 }
 
-const toggleMenu = (id) => { openMenuId.value = openMenuId.value === id ? null : id }
-const closeModal = () => { showAddModal.value = false; editingUser.value = null; form.value = { name: '', email: '', role: '', unit: '' } }
-const editUser = (user) => { editingUser.value = user; form.value = { name: user.name, email: user.email, role: user.role, unit: user.unit }; openMenuId.value = null; showAddModal.value = true }
-const saveUser = () => { alert(editingUser.value ? 'User diperbarui! (TODO: API PUT)' : 'User ditambahkan! (TODO: API POST)'); closeModal() }
-const deleteUser = (id) => { if (confirm('Hapus user ini?')) { users.value = users.value.filter(u => u.id !== id); openMenuId.value = null } }
+const deleteUser = async (id) => {
+  if (!confirm('Hapus user ini?')) return
+  try {
+    await api.delete(`/api/admin/users/${id}`)
+    openMenuId.value = null
+    showToast('User berhasil dihapus!')
+    await fetchUsers()
+  } catch (e) {
+    alert(e.message)
+  }
+}
+
+const toast = ref({ show: false, message: '' })
+let toastTimeout = null
+const showToast = (message) => {
+  toast.value = { show: true, message }
+  if (toastTimeout) clearTimeout(toastTimeout)
+  toastTimeout = setTimeout(() => { toast.value.show = false }, 3000)
+}
 
 const handleEscape = (e) => { if (e.key === 'Escape') { openMenuId.value = null; if (showAddModal.value) closeModal() } }
-onMounted(() => document.addEventListener('keydown', handleEscape))
+onMounted(() => { document.addEventListener('keydown', handleEscape); fetchUsers() })
 onUnmounted(() => document.removeEventListener('keydown', handleEscape))
 </script>

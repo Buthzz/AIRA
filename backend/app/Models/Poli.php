@@ -24,4 +24,9 @@ class Poli extends Model
     {
         return $this->hasMany(DoctorSchedule::class);
     }
+
+    public function queueSessions()
+    {
+        return $this->hasMany(PoliQueueSession::class);
+    }
 }

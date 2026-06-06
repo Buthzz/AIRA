@@ -195,6 +195,7 @@ const fetchPoli = async () => {
   try {
     const response = await fetch(`${API_BASE_URL}/api/admin/poli`, {
       headers: { Accept: 'application/json' },
+      credentials: 'include',
     });
     const result = await response.json();
     if (!response.ok) throw new Error(result?.message || 'Gagal mengambil data poli.');
@@ -228,6 +229,7 @@ const savePoli = async () => {
     const response = await fetch(url, {
       method: isEdit ? 'PUT' : 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      credentials: 'include',
       body: JSON.stringify(form.value),
     });
     const result = await response.json();
@@ -264,6 +266,7 @@ const confirmDeletePoli = async () => {
     const response = await fetch(`${API_BASE_URL}/api/admin/poli/${poliToDelete.value.id}`, {
       method: 'DELETE',
       headers: { Accept: 'application/json' },
+      credentials: 'include',
     });
     const result = await response.json();
     if (!response.ok) throw new Error(result?.message || 'Gagal menghapus poli.');

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\DoctorSchedule;
 use App\Models\Poli;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -60,6 +61,36 @@ class PoliController extends Controller
 
         return response()->json([
             'message' => 'Poli berhasil dihapus.',
+        ]);
+    }
+
+    public function todaySchedule()
+    {
+        $today = now()->dayOfWeek;
+
+        $polis = Poli::query()->where('is_active', true)->orderBy('name')->get();
+
+        $schedules = DoctorSchedule::query()
+            ->with(['poli:id,name', 'doctor:id,name'])
+            ->where('is_active', true)
+            ->where('day_of_week', $today)
+            ->orderBy('poli_id')
+            ->get();
+
+        $result = $polis->map(function ($poli) use ($schedules) {
+            $poliSchedules = $schedules->where('poli_id', $poli->id);
+            return [
+                'id' => $poli->id,
+                'name' => $poli->name,
+                'doctor' => $poliSchedules->pluck('doctor.name')->filter()->implode(', ') ?: '-',
+                'jam' => $poliSchedules->map(fn ($s) => substr($s->start_time, 0, 5).'-'.substr($s->end_time, 0, 5))->implode(', ') ?: '-',
+                'status' => $poli->is_active && $poliSchedules->isNotEmpty() ? 'Buka' : 'Tutup',
+            ];
+        })->values();
+
+        return response()->json([
+            'message' => 'Jadwal poli hari ini.',
+            'data' => $result,
         ]);
     }
 

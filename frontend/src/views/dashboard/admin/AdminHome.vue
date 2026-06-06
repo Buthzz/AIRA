@@ -24,7 +24,7 @@
         </div>
         <p class="text-xs font-semibold text-gray-text uppercase tracking-wider mb-1">Kunjungan Harian</p>
         <div class="flex items-baseline gap-1.5">
-          <p class="text-3xl font-bold text-dark">1,284</p>
+          <p class="text-3xl font-bold text-dark">{{ stats.dailyVisits.toLocaleString() }}</p>
           <span class="text-sm text-gray-text font-medium">Pasien</span>
         </div>
       </div>
@@ -38,7 +38,7 @@
           <span class="text-xs font-bold text-white bg-action px-2.5 py-0.5 rounded-full">ONLINE</span>
         </div>
         <p class="text-xs font-semibold text-gray-text uppercase tracking-wider mb-1">Status Sistem</p>
-        <p class="text-3xl font-bold text-dark">Optimal</p>
+        <p class="text-3xl font-bold text-dark">{{ stats.systemStatus }}</p>
       </div>
 
       <!-- Server Load -->
@@ -53,7 +53,7 @@
         </div>
         <p class="text-xs font-semibold text-gray-text uppercase tracking-wider mb-1">Server Load</p>
         <div class="flex items-baseline gap-1.5">
-          <p class="text-3xl font-bold text-dark">32%</p>
+          <p class="text-3xl font-bold text-dark">{{ stats.serverLoad }}%</p>
           <span class="text-sm text-gray-text font-medium">Healthy</span>
         </div>
       </div>
@@ -67,7 +67,7 @@
         </div>
         <p class="text-xs font-semibold text-gray-text uppercase tracking-wider mb-1">Staff Aktif</p>
         <div class="flex items-baseline gap-1.5">
-          <p class="text-3xl font-bold text-dark">45</p>
+          <p class="text-3xl font-bold text-dark">{{ stats.activeStaff }}</p>
           <span class="text-sm text-gray-text font-medium">Petugas</span>
         </div>
       </div>
@@ -167,63 +167,54 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { 
   UsersRound, ShieldCheck, Server, UserCog, TrendingUp,
   Settings as SettingsIcon, RefreshCw, AlertTriangle, Shield,
   ArrowRight, Building2, FileBarChart
 } from 'lucide-vue-next'
+import { api, getUserData } from '../../../utils/api'
 
-// Chart data (TODO Backend: Fetch dari API /api/admin/analytics)
+const stats = ref({
+  dailyVisits: 0,
+  systemStatus: 'Optimal',
+  serverLoad: 0,
+  activeStaff: 0,
+})
+
 const chartData = ref([
-  { label: 'Sen', value: 980, isHighlight: false },
-  { label: 'Sel', value: 1100, isHighlight: false },
-  { label: 'Rab', value: 1284, isHighlight: true },
-  { label: 'Kam', value: 750, isHighlight: false },
-  { label: 'Jum', value: 620, isHighlight: false },
-  { label: 'Sab', value: 400, isHighlight: false },
-  { label: 'Min', value: 200, isHighlight: false }
+  { label: 'Sen', value: 0, isHighlight: false },
+  { label: 'Sel', value: 0, isHighlight: false },
+  { label: 'Rab', value: 0, isHighlight: true },
+  { label: 'Kam', value: 0, isHighlight: false },
+  { label: 'Jum', value: 0, isHighlight: false },
+  { label: 'Sab', value: 0, isHighlight: false },
+  { label: 'Min', value: 0, isHighlight: false }
 ])
 
-const maxChartValue = computed(() => Math.max(...chartData.value.map(d => d.value)))
+const maxChartValue = computed(() => Math.max(...chartData.value.map(d => d.value), 1))
 
-// Log Aktivitas (TODO Backend: Fetch dari API /api/admin/logs)
-const activityLogs = ref([
-  {
-    title: 'Konfigurasi Berhasil',
-    description: 'Admin mengubah jadwal dokter Poli Gigi',
-    time: '10:24 WIB',
-    icon: RefreshCw,
-    bgColor: 'bg-action/10',
-    iconColor: 'text-action',
-    timeColor: 'text-action'
-  },
-  {
-    title: 'User Baru Terdaftar',
-    description: 'Staff Rekam Medis (ID: STAFF-092) ditambahkan',
-    time: '09:45 WIB',
-    icon: UsersRound,
-    bgColor: 'bg-primary/10',
-    iconColor: 'text-primary',
-    timeColor: 'text-primary'
-  },
-  {
-    title: 'Peringatan Server',
-    description: 'Lonjakan akses pada modul Pendaftaran',
-    time: '08:12 WIB',
-    icon: AlertTriangle,
-    bgColor: 'bg-red-50',
-    iconColor: 'text-error',
-    timeColor: 'text-error'
-  },
-  {
-    title: 'Login Terdeteksi',
-    description: 'Super Admin masuk dari IP 192.168.1.1',
-    time: '07:00 WIB',
-    icon: Shield,
-    bgColor: 'bg-action/10',
-    iconColor: 'text-action',
-    timeColor: 'text-action'
+const activityLogs = ref([])
+
+const fetchStats = async () => {
+  try {
+    const result = await api.get('/api/admin/stats/global')
+    const data = result?.data || result
+    if (data) {
+      stats.value = {
+        dailyVisits: data.daily_visits || data.dailyVisits || 0,
+        systemStatus: data.system_status || data.systemStatus || 'Optimal',
+        serverLoad: data.server_load || data.serverLoad || 0,
+        activeStaff: data.active_staff || data.activeStaff || 0,
+      }
+      if (data.chart_data) {
+        chartData.value = data.chart_data
+      }
+    }
+  } catch (e) {
+    console.error('Gagal fetch stats:', e)
   }
-])
+}
+
+onMounted(fetchStats)
 </script>

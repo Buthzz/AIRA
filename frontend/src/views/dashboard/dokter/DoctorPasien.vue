@@ -1,11 +1,5 @@
-<!--
-  HALAMAN DATABASE PASIEN - DOKTER
-  Sesuai Figma node 295-630.
-  Stat cards + tabel pasien dengan avatar, NIK, diagnosa terakhir.
--->
 <template>
   <div class="space-y-6">
-    <!-- Page Header -->
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
       <div>
         <h1 class="text-2xl font-bold text-dark">Database Pasien</h1>
@@ -22,34 +16,35 @@
       </div>
     </div>
 
-    <!-- Stat Cards -->
     <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
       <div class="bg-white rounded-2xl p-5 border border-light-border shadow-sm flex items-center gap-4">
         <div class="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center"><UsersRound class="w-6 h-6 text-primary" /></div>
         <div>
           <p class="text-sm text-gray-text font-medium">Total Pasien</p>
-          <p class="text-3xl font-bold text-dark">1,248</p>
+          <p class="text-3xl font-bold text-dark">{{ patients.length }}</p>
         </div>
       </div>
       <div class="bg-white rounded-2xl p-5 border border-light-border shadow-sm flex items-center gap-4">
         <div class="w-12 h-12 rounded-xl bg-[#E8F5E9] flex items-center justify-center"><UserPlus class="w-6 h-6 text-action" /></div>
         <div>
-          <p class="text-sm text-gray-text font-medium">Pasien Baru (Bulan Ini)</p>
-          <p class="text-3xl font-bold text-dark">42</p>
+          <p class="text-sm text-gray-text font-medium">Total Kunjungan</p>
+          <p class="text-3xl font-bold text-dark">{{ totalVisits }}</p>
         </div>
       </div>
       <div class="bg-white rounded-2xl p-5 border border-light-border shadow-sm flex items-center gap-4">
         <div class="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center"><CalendarCheck class="w-6 h-6 text-primary" /></div>
         <div>
           <p class="text-sm text-gray-text font-medium">Kunjungan Hari Ini</p>
-          <p class="text-3xl font-bold text-dark">18</p>
+          <p class="text-3xl font-bold text-dark">{{ todayVisits }}</p>
         </div>
       </div>
     </div>
 
-    <!-- Table -->
     <div class="bg-white rounded-2xl border border-light-border shadow-sm overflow-hidden">
-      <div class="overflow-x-auto">
+      <div v-if="loading" class="text-center py-12">
+        <div class="w-8 h-8 border-4 border-primary/30 border-t-primary rounded-full animate-spin mx-auto"></div>
+      </div>
+      <div v-else class="overflow-x-auto">
         <table class="w-full text-sm">
           <thead>
             <tr class="border-b border-light-border bg-gray-50/50">
@@ -61,23 +56,23 @@
             </tr>
           </thead>
           <tbody class="divide-y divide-light-border">
-            <tr v-for="p in patients" :key="p.id" class="hover:bg-mint/30 transition-colors">
+            <tr v-for="p in paginatedPatients" :key="p.id" class="hover:bg-mint/30 transition-colors">
               <td class="px-5 py-4 font-medium text-dark font-mono text-xs">{{ p.nik }}</td>
               <td class="px-5 py-4">
                 <div class="flex items-center gap-3">
-                  <div class="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold text-white" :class="p.avatarColor">{{ p.initials }}</div>
+                  <div class="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold text-white bg-primary">{{ p.name.charAt(0) }}</div>
                   <div>
                     <p class="font-semibold text-dark">{{ p.name }}</p>
-                    <p class="text-xs text-gray-text">{{ p.gender }}, {{ p.age }}</p>
+                    <p class="text-xs text-gray-text">{{ p.gender }}, {{ p.age }} thn</p>
                   </div>
                 </div>
               </td>
               <td class="px-5 py-4">
-                <p class="text-sm text-dark font-medium">{{ p.lastVisit }}</p>
-                <p class="text-xs text-gray-text">{{ p.visitDoctor }}</p>
+                <p class="text-sm text-dark font-medium">{{ p.last_visit }}</p>
+                <p class="text-xs text-gray-text">{{ p.visit_count }}x kunjungan</p>
               </td>
               <td class="px-5 py-4">
-                <span class="inline-flex px-3 py-1 rounded-full text-xs font-bold" :class="p.diagnosisColor">{{ p.diagnosis }}</span>
+                <span class="inline-flex px-3 py-1 rounded-full text-xs font-bold bg-gray-100 text-gray-text">{{ p.last_diagnosis }}</span>
               </td>
               <td class="px-5 py-4 text-right">
                 <button class="text-sm font-semibold text-primary hover:text-primary-dark transition-colors flex items-center gap-1 ml-auto">
@@ -85,19 +80,19 @@
                 </button>
               </td>
             </tr>
+            <tr v-if="paginatedPatients.length === 0">
+              <td colspan="5" class="px-5 py-12 text-center text-gray-text text-sm">Belum ada pasien yang ditangani.</td>
+            </tr>
           </tbody>
         </table>
       </div>
 
       <div class="px-5 py-4 border-t border-light-border flex items-center justify-between">
-        <p class="text-sm text-gray-text">Menampilkan 1-3 dari 1,248 pasien</p>
+        <p class="text-sm text-gray-text">Menampilkan {{ paginationStart }}-{{ paginationEnd }} dari {{ filteredPatients.length }} pasien</p>
         <div class="flex gap-1.5">
-          <button class="p-2 rounded-lg border border-light-border text-gray-text hover:bg-gray-50"><ChevronLeft class="w-4 h-4" /></button>
-          <button class="w-9 h-9 rounded-lg bg-primary text-white text-sm font-semibold shadow-md shadow-primary/20">1</button>
-          <button class="w-9 h-9 rounded-lg border border-light-border text-gray-text text-sm font-semibold hover:bg-gray-100">2</button>
-          <button class="w-9 h-9 rounded-lg border border-light-border text-gray-text text-sm font-semibold hover:bg-gray-100">3</button>
-          <span class="w-9 h-9 flex items-center justify-center text-gray-text">...</span>
-          <button class="p-2 rounded-lg border border-light-border text-gray-text hover:bg-gray-50"><ChevronRight class="w-4 h-4" /></button>
+          <button @click="currentPage > 1 && currentPage--" :disabled="currentPage === 1" class="p-2 rounded-lg border border-light-border text-gray-text hover:bg-gray-50 disabled:opacity-40"><ChevronLeft class="w-4 h-4" /></button>
+          <button v-for="p in totalPages" :key="p" @click="currentPage = p" class="w-9 h-9 rounded-lg text-sm font-semibold transition-all" :class="currentPage === p ? 'bg-primary text-white shadow-md shadow-primary/20' : 'border border-light-border text-gray-text hover:bg-gray-100'">{{ p }}</button>
+          <button @click="currentPage < totalPages && currentPage++" :disabled="currentPage === totalPages" class="p-2 rounded-lg border border-light-border text-gray-text hover:bg-gray-50 disabled:opacity-40"><ChevronRight class="w-4 h-4" /></button>
         </div>
       </div>
     </div>
@@ -105,14 +100,47 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { Search, SlidersHorizontal, UsersRound, UserPlus, CalendarCheck, ArrowRight, ChevronLeft, ChevronRight } from 'lucide-vue-next'
+import { api } from '../../../utils/api'
 
 const searchQuery = ref('')
+const currentPage = ref(1)
+const perPage = 10
+const loading = ref(false)
 
-const patients = [
-  { id: 1, nik: '3271012345678901', name: 'Budi Santoso Wijaya', initials: 'BW', avatarColor: 'bg-primary', gender: 'Laki-laki', age: '45 Tahun', lastVisit: '12 Okt 2023', visitDoctor: 'Dr. Andi (Poli Umum)', diagnosis: 'Hipertensi Esensial', diagnosisColor: 'bg-gray-100 text-gray-text' },
-  { id: 2, nik: '3174098765432109', name: 'Siti Aminah', initials: 'SA', avatarColor: 'bg-action', gender: 'Perempuan', age: '62 Tahun', lastVisit: '05 Sep 2023', visitDoctor: 'Dr. Sarah (Poli Jantung)', diagnosis: 'Penyakit Jantung Koroner', diagnosisColor: 'bg-red-50 text-error' },
-  { id: 3, nik: '3321556677889900', name: 'Anisa Nabila', initials: 'AN', avatarColor: 'bg-primary', gender: 'Perempuan', age: '28 Tahun', lastVisit: '28 Agu 2023', visitDoctor: 'Dr. Budi (Poli Kandungan)', diagnosis: 'Pemeriksaan Kehamilan Rutin', diagnosisColor: 'bg-primary/10 text-primary' }
-]
+const patients = ref([])
+const totalVisits = ref(0)
+const todayVisits = ref(0)
+
+const fetchPatients = async () => {
+  loading.value = true
+  try {
+    const result = await api.get('/api/doctor/patients')
+    patients.value = result?.data || []
+    totalVisits.value = patients.value.reduce((sum, p) => sum + (p.visit_count || 0), 0)
+    const today = new Date().toISOString().split('T')[0]
+    todayVisits.value = patients.value.filter(p => p.last_visit === today).length
+  } catch (e) {
+    console.error('Gagal fetch pasien:', e)
+  } finally {
+    loading.value = false
+  }
+}
+
+const filteredPatients = computed(() => {
+  const q = searchQuery.value.toLowerCase()
+  if (!q) return patients.value
+  return patients.value.filter(p => p.name.toLowerCase().includes(q) || p.nik.includes(q))
+})
+
+const totalPages = computed(() => Math.ceil(filteredPatients.value.length / perPage) || 1)
+const paginationStart = computed(() => (currentPage.value - 1) * perPage + 1)
+const paginationEnd = computed(() => Math.min(currentPage.value * perPage, filteredPatients.value.length))
+const paginatedPatients = computed(() => {
+  const start = (currentPage.value - 1) * perPage
+  return filteredPatients.value.slice(start, start + perPage)
+})
+
+onMounted(fetchPatients)
 </script>

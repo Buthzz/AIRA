@@ -109,65 +109,66 @@
 </template>
 
 <script setup>
-/* 
- * HALAMAN PROFIL USER
- * Form untuk nge-update data diri user yang lagi login.
- */
-
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
 import { Camera, Save, ShieldCheck, CheckCircle2, AlertCircle } from 'lucide-vue-next'
+import { api, getUserData, getPatientData } from '../../utils/api'
 
-// Data awal mock (TODO Backend: Tarik data user login saat komponen di-mount dari API /api/user/profile)
-const initialProfile = {
-  name: 'Amanda Susanti',
-  nik: '3201234567890001',
-  dob: '1995-08-15',
-  email: 'amanda.s@example.com',
-  phone: '081234567890',
-  address: 'Jl. Merdeka No. 45, Kecamatan Sukamaju, Kota Sejahtera, 12345'
-}
+const userData = getUserData()
+const patientData = getPatientData()
 
-// State form profil (bisa diedit)
-const userProfile = ref({ ...initialProfile })
-
-// State form ganti password
-const passwords = ref({
-  current: '',
-  new: '',
-  confirm: ''
+const userProfile = ref({
+  name: userData?.name || patientData?.name || '',
+  nik: patientData?.nik || '',
+  dob: patientData?.date_of_birth || '',
+  email: userData?.email || '',
+  phone: patientData?.phone || '',
+  address: patientData?.address || '',
 })
 
-// State untuk notifikasi pop-up kecil di pojok
+const passwords = ref({ current: '', new: '', confirm: '' })
 const toast = ref({ show: false, message: '', icon: null })
 let toastTimeout = null
+const saving = ref(false)
 
-// Fungsi nampilin toast sukses/error
 const showToast = (message, type = 'success') => {
-  toast.value = { 
-    show: true, 
-    message, 
+  toast.value = {
+    show: true,
+    message,
     icon: type === 'success' ? CheckCircle2 : AlertCircle
   }
   if (toastTimeout) clearTimeout(toastTimeout)
-  toastTimeout = setTimeout(() => {
-    toast.value.show = false
-  }, 3000)
+  toastTimeout = setTimeout(() => { toast.value.show = false }, 3000)
 }
 
-// Fungsi simpan perubahan profil
-// TODO (Backend): Ganti toast ini dengan request PUT /api/user/profile
-const saveProfile = () => {
-  showToast('Data profil berhasil diperbarui!', 'success')
+const saveProfile = async () => {
+  saving.value = true
+  try {
+    await api.put('/api/user/profile', {
+      name: userProfile.value.name,
+      phone: userProfile.value.phone,
+      address: userProfile.value.address,
+      date_of_birth: userProfile.value.dob,
+    })
+    showToast('Data profil berhasil diperbarui!', 'success')
+  } catch (e) {
+    showToast('Gagal menyimpan: ' + e.message, 'error')
+  } finally {
+    saving.value = false
+  }
 }
 
-// Fungsi kembalikan form profil ke data semula (sebelum diedit)
 const resetProfile = () => {
-  userProfile.value = { ...initialProfile }
+  userProfile.value = {
+    name: userData?.name || patientData?.name || '',
+    nik: patientData?.nik || '',
+    dob: patientData?.date_of_birth || '',
+    email: userData?.email || '',
+    phone: patientData?.phone || '',
+    address: patientData?.address || '',
+  }
 }
 
-// Fungsi ganti password
-// TODO (Backend): Lakukan validasi password lama ke database, lalu enkripsi dan simpan password baru
-const updatePassword = () => {
+const updatePassword = async () => {
   if (passwords.value.new !== passwords.value.confirm) {
     showToast('Konfirmasi kata sandi baru tidak cocok!', 'error')
     return
@@ -176,8 +177,15 @@ const updatePassword = () => {
     showToast('Mohon lengkapi form kata sandi!', 'error')
     return
   }
-  
-  showToast('Kata sandi berhasil diperbarui!', 'success')
-  passwords.value = { current: '', new: '', confirm: '' }
+  try {
+    await api.post('/api/user/change-password', {
+      current_password: passwords.value.current,
+      new_password: passwords.value.new,
+    })
+    showToast('Kata sandi berhasil diperbarui!', 'success')
+    passwords.value = { current: '', new: '', confirm: '' }
+  } catch (e) {
+    showToast('Gagal: ' + e.message, 'error')
+  }
 }
 </script>

@@ -46,10 +46,7 @@
           <p class="text-sm font-semibold text-gray-text">Total Kunjungan</p>
         </div>
         <div class="flex items-baseline gap-2">
-          <p class="text-3xl font-bold text-dark">12,450</p>
-          <span class="text-xs font-semibold text-action flex items-center gap-0.5">
-            <TrendingUp class="w-3 h-3" /> 12%
-          </span>
+          <p class="text-3xl font-bold text-dark">{{ summary.totalVisits.toLocaleString() }}</p>
         </div>
         <p class="text-xs text-gray-text mt-1">Dibandingkan bulan lalu</p>
       </div>
@@ -63,11 +60,8 @@
           <p class="text-sm font-semibold text-gray-text">Rata-rata Waktu Tunggu</p>
         </div>
         <div class="flex items-baseline gap-2">
-          <p class="text-3xl font-bold text-dark">14</p>
-          <span class="text-lg font-medium text-gray-text">mnt</span>
-          <span class="text-xs font-semibold text-action flex items-center gap-0.5">
-            <TrendingDown class="w-3 h-3" /> 3%
-          </span>
+        <p class="text-3xl font-bold text-dark">{{ summary.avgWaitTime }}</p>
+        <span class="text-lg font-medium text-gray-text">mnt</span>
         </div>
         <p class="text-xs text-gray-text mt-1">Dibandingkan bulan lalu</p>
       </div>
@@ -80,8 +74,8 @@
           </div>
           <p class="text-sm font-semibold text-gray-text">Poli Teramai</p>
         </div>
-        <p class="text-3xl font-bold text-dark">Poli Umum</p>
-        <p class="text-xs text-gray-text mt-1">4,230 kunjungan bulan ini</p>
+        <p class="text-3xl font-bold text-dark">{{ summary.busiestPoli }}</p>
+        <p class="text-xs text-gray-text mt-1">{{ summary.busiestPoliVisits }} kunjungan bulan ini</p>
       </div>
     </div>
 
@@ -201,45 +195,63 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import {
   UsersRound, Clock, Building2, TrendingUp, TrendingDown,
   FileText, Sheet, MoreVertical, Search, Eye,
   ChevronLeft, ChevronRight
 } from 'lucide-vue-next'
+import { api } from '../../../utils/api'
 
 const selectedPeriod = ref('Bulan Ini (Okt 2023)')
 const searchQuery = ref('')
 const currentPage = ref(1)
+const loading = ref(false)
 const perPage = 4
 
-// Chart data
-const visitChart = ref([
-  { label: 'Minggu 1', value: 2800 },
-  { label: 'Minggu 2', value: 3200 },
-  { label: 'Minggu 3', value: 2950 },
-  { label: 'Minggu 4', value: 3500 }
-])
+const visitChart = ref([])
+const poliDistribution = ref([])
+const reports = ref([])
 
-const poliDistribution = ref([
-  { name: 'Poli Umum', percentage: 34, color: 'bg-primary' },
-  { name: 'Poli Gigi', percentage: 22, color: 'bg-action' },
-  { name: 'Poli Anak', percentage: 18, color: 'bg-amber-500' },
-  { name: 'Poli Kandungan', percentage: 14, color: 'bg-blue-500' },
-  { name: 'Poli Mata', percentage: 12, color: 'bg-purple-500' }
-])
+const summary = ref({
+  totalVisits: 0,
+  avgWaitTime: 0,
+  busiestPoli: '-',
+  busiestPoliVisits: 0,
+})
 
-// Table data (TODO Backend: Fetch dari API /api/admin/reports)
-const reports = ref([
-  { id: 1, date: '12 Okt 2023', poli: 'Poli Umum', totalPatients: 140, avgWait: 12, status: 'Optimal' },
-  { id: 2, date: '12 Okt 2023', poli: 'Poli Gigi', totalPatients: 82, avgWait: 18, status: 'Optimal' },
-  { id: 3, date: '12 Okt 2023', poli: 'Poli Anak', totalPatients: 110, avgWait: 25, status: 'Sibuk' },
-  { id: 4, date: '11 Okt 2023', poli: 'Poli Umum', totalPatients: 138, avgWait: 14, status: 'Optimal' },
-  { id: 5, date: '11 Okt 2023', poli: 'Poli Kandungan', totalPatients: 65, avgWait: 10, status: 'Optimal' },
-  { id: 6, date: '11 Okt 2023', poli: 'Poli Mata', totalPatients: 48, avgWait: 8, status: 'Optimal' },
-  { id: 7, date: '10 Okt 2023', poli: 'Poli Umum', totalPatients: 145, avgWait: 22, status: 'Sibuk' },
-  { id: 8, date: '10 Okt 2023', poli: 'Poli Gigi', totalPatients: 75, avgWait: 16, status: 'Optimal' }
-])
+const fetchReports = async () => {
+  loading.value = true
+  try {
+    const result = await api.get('/api/admin/stats/global')
+    const data = result?.data || result
+    if (data) {
+      summary.value = {
+        totalVisits: data.total_visits || data.totalVisits || 0,
+        avgWaitTime: data.avg_wait_time || data.avgWaitTime || 0,
+        busiestPoli: data.busiest_poli || data.busiestPoli || '-',
+        busiestPoliVisits: data.busiest_poli_visits || data.busiestPoliVisits || 0,
+      }
+      if (data.visit_chart) visitChart.value = data.visit_chart
+      if (data.poli_distribution) poliDistribution.value = data.poli_distribution
+    }
+    const reportResult = await api.get('/api/admin/reports/export-monthly', { format: 'json' })
+    if (reportResult?.data) {
+      reports.value = reportResult.data.map((r, i) => ({
+        id: i + 1,
+        date: r.date || '-',
+        poli: r.poli || '-',
+        totalPatients: r.total_patients || r.totalPatients || 0,
+        avgWait: r.avg_wait || r.avgWait || 0,
+        status: r.status || 'Optimal',
+      }))
+    }
+  } catch (e) {
+    console.error('Gagal fetch laporan:', e)
+  } finally {
+    loading.value = false
+  }
+}
 
 const filteredReports = computed(() => {
   const query = searchQuery.value.toLowerCase()
@@ -253,4 +265,22 @@ const paginatedReports = computed(() => {
   const start = (currentPage.value - 1) * perPage
   return filteredReports.value.slice(start, start + perPage)
 })
+
+const exportReport = async (format) => {
+  try {
+    const url = `/api/admin/reports/export-monthly?format=${format}`
+    const response = await fetch(`${import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'}${url}`, { credentials: 'include' })
+    if (response.ok) {
+      const blob = await response.blob()
+      const a = document.createElement('a')
+      a.href = URL.createObjectURL(blob)
+      a.download = `laporan-bulanan.${format}`
+      a.click()
+    }
+  } catch (e) {
+    console.error('Gagal export:', e)
+  }
+}
+
+onMounted(fetchReports)
 </script>

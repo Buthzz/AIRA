@@ -16,10 +16,10 @@
       </button>
       
       <div class="flex items-center gap-3 pl-4 sm:pl-6 border-l border-light-border cursor-pointer group">
-        <div class="w-8 h-8 bg-dark text-white rounded-full flex items-center justify-center font-bold text-sm">A</div>
+        <div class="w-8 h-8 bg-dark text-white rounded-full flex items-center justify-center font-bold text-sm">{{ adminName.charAt(0) }}</div>
         <div class="hidden sm:block text-left">
-          <p class="text-sm font-bold text-dark group-hover:text-primary transition-colors leading-none mb-1">Administrator</p>
-          <p class="text-xs text-gray-text leading-none font-medium">Super Admin</p>
+          <p class="text-sm font-bold text-dark group-hover:text-primary transition-colors leading-none mb-1">{{ adminName }}</p>
+          <p class="text-xs text-gray-text leading-none font-medium">{{ adminRole }}</p>
         </div>
       </div>
     </div>
@@ -27,21 +27,19 @@
 </template>
 
 <script setup>
+import { computed } from 'vue'
 import { Menu, Bell } from 'lucide-vue-next'
+import { getUserData } from '../../../utils/auth'
 
-// Props `pageTitle` ini dikirim dari layout induk supaya judul di header bisa dinamis
 defineProps({
-  pageTitle: {
-    type: String,
-    required: true
-  }
+  pageTitle: { type: String, required: true }
 })
-
-// Emit event ke parent layout pas tombol menu hamburger (mobile) diklik
 defineEmits(['toggle-menu'])
 
-// Fungsi nampilin notif
-// TODO (Backend): Ganti alert ini dengan modal/dropdown yang fetch list notif dari DB
+const userData = getUserData()
+const adminName = computed(() => userData?.name || 'Administrator')
+const adminRole = computed(() => userData?.role === 'admin' ? 'Super Admin' : userData?.role || 'Admin')
+
 const showNotifications = () => {
   alert('Tidak ada notifikasi sistem saat ini.')
 }

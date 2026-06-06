@@ -16,10 +16,10 @@
       </button>
       
       <div class="flex items-center gap-3 pl-4 sm:pl-6 border-l border-light-border cursor-pointer group">
-        <div class="w-8 h-8 bg-action text-white rounded-full flex items-center justify-center font-bold text-sm">S</div>
+        <div class="w-8 h-8 bg-action text-white rounded-full flex items-center justify-center font-bold text-sm">{{ userData?.name?.charAt(0) || 'S' }}</div>
         <div class="hidden sm:block text-left">
-          <p class="text-sm font-bold text-dark group-hover:text-primary transition-colors leading-none mb-1">Suster Rina</p>
-          <p class="text-xs text-gray-text leading-none font-medium">Perawat Poli</p>
+          <p class="text-sm font-bold text-dark group-hover:text-primary transition-colors leading-none mb-1">{{ nurseName }}</p>
+          <p class="text-xs text-gray-text leading-none font-medium">{{ nurseRole }}</p>
         </div>
       </div>
     </div>
@@ -27,21 +27,22 @@
 </template>
 
 <script setup>
+import { computed } from 'vue'
 import { Menu, Bell } from 'lucide-vue-next'
+import { getUserData } from '../../../utils/auth'
 
-// Props `pageTitle` ini dikirim dari layout induk supaya judul di header bisa dinamis
 defineProps({
-  pageTitle: {
-    type: String,
-    required: true
-  }
+  pageTitle: { type: String, required: true }
 })
-
-// Emit event ke parent layout pas tombol menu hamburger (mobile) diklik
 defineEmits(['toggle-menu'])
 
-// Fungsi nampilin notif
-// TODO (Backend): Buat pop-up untuk alert pergantian shift atau notif dokter
+const userData = getUserData()
+const nurseName = computed(() => {
+  const name = userData?.name || 'Suster Rina'
+  return name.startsWith('Ns.') ? name : 'Ns. ' + name
+})
+const nurseRole = computed(() => userData?.role === 'perawat' ? 'Perawat Poli' : 'Perawat')
+
 const showNotifications = () => {
   alert('Tidak ada notifikasi baru untuk perawat saat ini.')
 }

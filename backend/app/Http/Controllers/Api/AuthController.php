@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Patient;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
@@ -109,6 +110,11 @@ class AuthController extends Controller
             ], 403);
         }
 
+        Auth::login($user);
+        if ($request->hasSession()) {
+            $request->session()->regenerate();
+        }
+
         return response()->json([
             'message' => 'Login berhasil.',
             'data' => [
@@ -120,8 +126,8 @@ class AuthController extends Controller
 
     public function logout(Request $request)
     {
-        if (auth()->check()) {
-            auth()->logout();
+        if (Auth::check()) {
+            Auth::logout();
         }
 
         if ($request->hasSession()) {
@@ -132,5 +138,67 @@ class AuthController extends Controller
         return response()->json([
             'message' => 'Logout berhasil.',
         ]);
+    }
+
+    public function updateProfile(Request $request)
+    {
+        $user = $request->user();
+        $patient = $user->patient;
+
+        $validator = Validator::make($request->all(), [
+            'name' => ['nullable', 'string', 'max:255'],
+            'phone' => ['nullable', 'string', 'max:20'],
+            'address' => ['nullable', 'string', 'max:500'],
+            'date_of_birth' => ['nullable', 'date'],
+            'gender' => ['nullable', 'string', 'in:L,P'],
+            'blood_type' => ['nullable', 'string', 'max:5'],
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json(['message' => 'Validasi gagal.', 'errors' => $validator->errors()], 422);
+        }
+
+        $data = $validator->validated();
+
+        if (! empty($data['name'])) {
+            $user->name = $data['name'];
+            $user->save();
+        }
+
+        if (! $patient) {
+            $patient = $user->patient()->create([
+                'user_id' => $user->id,
+                'nik' => $request->input('nik', ''),
+                'name' => $user->name,
+            ]);
+        }
+
+        $patient->fill($data);
+        $patient->save();
+
+        return response()->json(['message' => 'Profil berhasil diperbarui.', 'data' => ['user' => $user->fresh(), 'patient' => $patient->fresh()]]);
+    }
+
+    public function changePassword(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'current_password' => ['required', 'string'],
+            'new_password' => ['required', 'string', 'min:8', 'different:current_password'],
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json(['message' => 'Validasi gagal.', 'errors' => $validator->errors()], 422);
+        }
+
+        $user = $request->user();
+
+        if (! Hash::check($request->input('current_password'), $user->password)) {
+            return response()->json(['message' => 'Kata sandi saat ini salah.'], 401);
+        }
+
+        $user->password = $request->input('new_password');
+        $user->save();
+
+        return response()->json(['message' => 'Kata sandi berhasil diperbarui.']);
     }
 }

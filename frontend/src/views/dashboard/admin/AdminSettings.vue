@@ -17,10 +17,11 @@
       </div>
       <button 
         @click="saveSettings"
-        class="flex items-center gap-2 bg-primary text-white px-5 py-2.5 rounded-xl text-sm font-semibold hover:bg-primary-dark transition-colors shadow-md shadow-primary/20 active:scale-95 whitespace-nowrap"
+        :disabled="saving"
+        class="flex items-center gap-2 bg-primary text-white px-5 py-2.5 rounded-xl text-sm font-semibold hover:bg-primary-dark transition-colors shadow-md shadow-primary/20 active:scale-95 whitespace-nowrap disabled:opacity-50"
       >
         <Save class="w-5 h-5" />
-        Simpan Perubahan
+        {{ saving ? 'Menyimpan...' : 'Simpan Perubahan' }}
       </button>
     </div>
 
@@ -206,14 +207,20 @@
         </div>
       </div>
     </div>
+    <div v-if="toast.show" class="fixed top-20 right-6 z-50 bg-dark text-white px-5 py-3.5 rounded-xl shadow-xl flex items-center gap-3 transition-all">
+      <p class="text-sm font-medium">{{ toast.message }}</p>
+    </div>
   </div>
 </template>
 
 <script setup>
-import { ref } from 'vue'
-import { Save, Building2, ListOrdered, ClipboardList, Shield } from 'lucide-vue-next'
+import { ref, onMounted } from 'vue'
+import { Save, Building2, ListOrdered, ClipboardList, Shield, CheckCircle2, AlertCircle } from 'lucide-vue-next'
+import { api } from '../../../utils/api'
 
 const activeTab = ref('profil')
+const saving = ref(false)
+const loading = ref(false)
 
 const tabs = [
   { id: 'profil', label: 'Profil Rumah Sakit', icon: Building2 },
@@ -222,7 +229,6 @@ const tabs = [
   { id: 'keamanan', label: 'Keamanan', icon: Shield }
 ]
 
-// Settings data (TODO Backend: Fetch dari API /api/admin/settings)
 const settings = ref({
   hospitalName: 'RS Rahman Rahim',
   licenseNumber: 'SIP.440/123/Yankes/2023',
@@ -240,8 +246,60 @@ const settings = ref({
   sessionTimeout: 30
 })
 
-// TODO (Backend): Panggil API PUT /api/admin/settings
-const saveSettings = () => {
-  alert('Pengaturan berhasil disimpan! (TODO: Panggil API)')
+const toast = ref({ show: false, message: '', type: 'success' })
+let toastTimeout = null
+const showToast = (message, type = 'success') => {
+  toast.value = { show: true, message, type }
+  if (toastTimeout) clearTimeout(toastTimeout)
+  toastTimeout = setTimeout(() => { toast.value.show = false }, 3000)
 }
+
+const fetchSettings = async () => {
+  loading.value = true
+  try {
+    const result = await api.get('/api/admin/system-config')
+    const cfg = result?.data || result
+    if (cfg) {
+      if (cfg.hospital_name) settings.value.hospitalName = cfg.hospital_name
+      if (cfg.hospitalName) settings.value.hospitalName = cfg.hospitalName
+      if (cfg.phone) settings.value.phone = cfg.phone
+      if (cfg.address) settings.value.address = cfg.address
+      if (cfg.queue_prefix) settings.value.queuePrefix = cfg.queue_prefix
+      if (cfg.queuePrefix) settings.value.queuePrefix = cfg.queuePrefix
+      if (cfg.estimation_time) settings.value.estimationTime = cfg.estimation_time
+      if (cfg.estimationTime) settings.value.estimationTime = cfg.estimationTime
+      if (cfg.daily_quota) settings.value.dailyQuota = cfg.daily_quota
+      if (cfg.dailyQuota) settings.value.dailyQuota = cfg.dailyQuota
+    }
+  } catch (e) {
+    console.error('Gagal fetch settings:', e)
+  } finally {
+    loading.value = false
+  }
+}
+
+const saveSettings = async () => {
+  saving.value = true
+  try {
+    await api.put('/api/admin/system-config', {
+      hospital_name: settings.value.hospitalName,
+      phone: settings.value.phone,
+      address: settings.value.address,
+      queue_prefix: settings.value.queuePrefix,
+      estimation_time: settings.value.estimationTime,
+      daily_quota: settings.value.dailyQuota,
+      auto_reset: settings.value.autoReset,
+      default_open_time: settings.value.defaultOpenTime,
+      default_close_time: settings.value.defaultCloseTime,
+      capacity_alert: settings.value.capacityAlert,
+    })
+    showToast('Pengaturan berhasil disimpan!', 'success')
+  } catch (e) {
+    showToast('Gagal menyimpan: ' + e.message, 'error')
+  } finally {
+    saving.value = false
+  }
+}
+
+onMounted(fetchSettings)
 </script>

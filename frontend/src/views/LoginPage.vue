@@ -205,6 +205,7 @@ const handleLogin = async () => {
         'Content-Type': 'application/json',
         Accept: 'application/json',
       },
+      credentials: 'include',
       body: JSON.stringify({
         emailOrNik: form.value.emailOrNik,
         password: form.value.password,

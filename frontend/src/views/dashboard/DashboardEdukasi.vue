@@ -27,7 +27,15 @@
     </div>
 
     <!-- Article Grid -->
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+    <div v-if="loading" class="bg-white rounded-2xl p-12 text-center border border-light-border">
+      <div class="w-8 h-8 border-4 border-primary/30 border-t-primary rounded-full animate-spin mx-auto"></div>
+    </div>
+
+    <div v-else-if="error" class="bg-white rounded-2xl p-12 text-center border border-light-border">
+      <p class="text-sm text-gray-text">{{ error }}</p>
+    </div>
+
+    <div v-else class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
       <article v-for="article in filteredArticles" :key="article.id" class="bg-white rounded-2xl overflow-hidden shadow-sm border border-light-border hover:shadow-md transition-shadow group flex flex-col">
         <div class="relative h-48 overflow-hidden bg-gray-100">
           <img :src="article.image" :alt="article.title" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" onerror="this.src='/images/Gedung RS Rahman Rahim.webp'" />
@@ -58,69 +66,34 @@
 </template>
 
 <script setup>
-/* 
- * HALAMAN PUSAT EDUKASI (List)
- * Nampilin grid artikel kesehatan dengan fitur filter berdasarkan kategori.
- * TODO (Backend): Ganti list 'articles' statis ini dengan hasil fetch dari API (/api/articles).
- */
-
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 
 const categories = ['Semua', 'Jantung', 'Gizi & Diet', 'Kesehatan Mental', 'Lansia', 'Info BPJS']
-// State untuk menyimpan kategori filter yang lagi aktif ditekan
 const activeCategory = ref('Semua')
+const articles = ref([])
+const loading = ref(false)
+const error = ref('')
 
-const articles = [
-  {
-    id: 1,
-    title: 'Tips Menjaga Kesehatan Jantung di Usia Muda',
-    excerpt: 'Penyakit jantung tak lagi hanya menyerang orang tua. Ketahui cara mencegahnya sejak dini dengan pola makan dan olahraga yang tepat.',
-    category: 'Jantung',
-    image: '/images/icons/dashboard-user-pusat-edukasi/Tips%20Menjaga%20Jantung.webp',
-    date: '12 Okt 2023',
-    readTime: '4 min'
-  },
-  {
-    id: 2,
-    title: 'Panduan Diet Sehat untuk Penderita Diabetes',
-    excerpt: 'Mengatur pola makan adalah kunci utama mengendalikan gula darah. Berikut adalah panduan gizi dan daftar makanan yang dianjurkan.',
-    category: 'Gizi & Diet',
-    image: '/images/icons/dashboard-user-pusat-edukasi/Diet%20Sehat.webp',
-    date: '08 Okt 2023',
-    readTime: '5 min'
-  },
-  {
-    id: 3,
-    title: 'Pentingnya Menjaga Kesehatan Mental di Tempat Kerja',
-    excerpt: 'Stres kerja bisa memicu berbagai masalah kesehatan fisik. Pelajari teknik manajemen stres yang efektif untuk keseimbangan hidup.',
-    category: 'Kesehatan Mental',
-    image: '/images/icons/dashboard-user-pusat-edukasi/Mental%20Health.webp',
-    date: '25 Sep 2023',
-    readTime: '6 min'
-  },
-  {
-    id: 4,
-    title: 'Senam Lansia: Manfaat dan Gerakan Sederhana',
-    excerpt: 'Tetap aktif di usia senja sangat penting untuk menjaga kepadatan tulang dan fungsi sendi. Ikuti panduan gerakan aman berikut ini.',
-    category: 'Lansia',
-    image: '/images/icons/dashboard-user-pusat-edukasi/Senam%20Lansia.webp',
-    date: '18 Sep 2023',
-    readTime: '3 min'
-  },
-  {
-    id: 5,
-    title: 'Mengenal Alur Rujukan BPJS Kesehatan',
-    excerpt: 'Sering bingung dengan prosedur BPJS? Artikel ini membahas tuntas langkah-langkah mulai dari faskes tingkat pertama hingga spesialis.',
-    category: 'Info BPJS',
-    image: '/images/icons/dashboard-user-pusat-edukasi/Mengenal%20BPJS.webp',
-    date: '10 Sep 2023',
-    readTime: '5 min'
-  }
-]
-
-// Computed property untuk otomatis nge-filter list artikel sesuai kategori yang diklik
 const filteredArticles = computed(() => {
-  if (activeCategory.value === 'Semua') return articles
-  return articles.filter(a => a.category === activeCategory.value)
+  if (activeCategory.value === 'Semua') return articles.value
+  return articles.value.filter(a => a.category === activeCategory.value)
 })
+
+const fetchArticles = async () => {
+  loading.value = true
+  error.value = ''
+  try {
+    const res = await fetch(`${import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'}/api/articles`, {
+      credentials: 'include',
+    })
+    const result = await res.json()
+    articles.value = result?.data || []
+  } catch {
+    error.value = 'Gagal memuat artikel.'
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(fetchArticles)
 </script>

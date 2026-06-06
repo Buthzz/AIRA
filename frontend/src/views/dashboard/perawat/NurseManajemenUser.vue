@@ -9,6 +9,18 @@
 -->
 <template>
   <div class="space-y-6">
+    <!-- Toast Notification -->
+    <Teleport to="body">
+      <transition name="toast">
+        <div v-if="toast.show" class="fixed top-24 right-4 z-[100] max-w-sm w-[calc(100%-2rem)] rounded-xl shadow-lg p-4" :class="toast.type === 'error' ? 'bg-red-50 border border-red-200 text-red-700' : 'bg-green-50 border border-green-200 text-green-700'" role="alert">
+          <div class="flex items-start justify-between gap-3">
+            <p class="text-sm font-medium leading-relaxed">{{ toast.message }}</p>
+            <button type="button" class="text-lg leading-none hover:opacity-70" @click="toast.show = false">&times;</button>
+          </div>
+        </div>
+      </transition>
+    </Teleport>
+
     <!-- Page Header -->
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
       <div>
@@ -234,6 +246,7 @@ import {
   ChevronLeft, ChevronRight, X, UsersRound, TrendingUp,
   Sun, Sunset, Moon
 } from 'lucide-vue-next'
+import { api } from '../../../utils/api'
 
 const searchQuery = ref('')
 const shiftFilter = ref('')
@@ -242,17 +255,11 @@ const perPage = 5
 const openMenuId = ref(null)
 const showAddModal = ref(false)
 const editingStaff = ref(null)
+const loading = ref(false)
+const toast = ref({ show: false, message: '', type: 'success' })
 const form = ref({ name: '', nip: '', jabatan: '', unit: '', shift: '' })
 
-const staff = ref([
-  { id: 1, name: 'Ns. Siti Aminah, Amd.Kep', nip: 'NIP-199012001', initials: 'SA', avatarBg: 'bg-primary/10 text-primary', jabatan: 'Perawat Kepala', unit: 'IGD', shift: 'Pagi', status: 'Aktif' },
-  { id: 2, name: 'Ns. Ahmad Fauzi, Amd.Kep', nip: 'NIP-199112002', initials: 'AF', avatarBg: 'bg-action/10 text-action', jabatan: 'Perawat Senior', unit: 'Rawat Inap', shift: 'Pagi', status: 'Aktif' },
-  { id: 3, name: 'Ns. Dewi Lestari', nip: 'NIP-199212003', initials: 'DL', avatarBg: 'bg-amber-50 text-amber-600', jabatan: 'Perawat', unit: 'Poli Umum', shift: 'Siang', status: 'Aktif' },
-  { id: 4, name: 'Ns. Rina Oktavia', nip: 'NIP-199312004', initials: 'RO', avatarBg: 'bg-surface text-primary', jabatan: 'Bidan', unit: 'Poli Kandungan', shift: 'Pagi', status: 'Aktif' },
-  { id: 5, name: 'Ns. Hendra Kurniawan', nip: 'NIP-199412005', initials: 'HK', avatarBg: 'bg-primary/10 text-primary', jabatan: 'Perawat', unit: 'IGD', shift: 'Malam', status: 'Aktif' },
-  { id: 6, name: 'Ns. Maya Sari', nip: 'NIP-199512006', initials: 'MS', avatarBg: 'bg-action/10 text-action', jabatan: 'Perawat Senior', unit: 'Rawat Inap', shift: 'Siang', status: 'Cuti' },
-  { id: 7, name: 'Ns. Agus Pratama', nip: 'NIP-199612007', initials: 'AP', avatarBg: 'bg-amber-50 text-amber-600', jabatan: 'Perawat', unit: 'Poli Gigi', shift: 'Malam', status: 'Aktif' },
-])
+const staff = ref([])
 
 const shiftPagiCount = computed(() => staff.value.filter(s => s.shift === 'Pagi').length)
 const shiftSiangCount = computed(() => staff.value.filter(s => s.shift === 'Siang').length)
@@ -261,7 +268,7 @@ const shiftMalamCount = computed(() => staff.value.filter(s => s.shift === 'Mala
 const filteredStaff = computed(() => {
   const query = searchQuery.value.toLowerCase()
   return staff.value.filter(s => {
-    const matchSearch = s.name.toLowerCase().includes(query) || s.nip.toLowerCase().includes(query) || s.unit.toLowerCase().includes(query)
+    const matchSearch = s.name.toLowerCase().includes(query) || (s.nip || '').toLowerCase().includes(query) || (s.unit || '').toLowerCase().includes(query)
     const matchShift = !shiftFilter.value || s.shift === shiftFilter.value
     return matchSearch && matchShift
   })
@@ -293,13 +300,69 @@ const shiftClass = (s) => {
   }
 }
 
+const showToast = (message, type = 'success') => {
+  toast.value = { show: true, message, type }
+  setTimeout(() => { toast.value.show = false }, 3000)
+}
+
 const toggleMenu = (id) => { openMenuId.value = openMenuId.value === id ? null : id }
 const closeModal = () => { showAddModal.value = false; editingStaff.value = null; form.value = { name: '', nip: '', jabatan: '', unit: '', shift: '' } }
 const editStaff = (s) => { editingStaff.value = s; form.value = { name: s.name, nip: s.nip, jabatan: s.jabatan, unit: s.unit, shift: s.shift }; openMenuId.value = null; showAddModal.value = true }
-const saveStaff = () => { alert(editingStaff.value ? 'Perawat diperbarui! (TODO: API PUT)' : 'Perawat ditambahkan! (TODO: API POST)'); closeModal() }
-const deleteStaff = (id) => { if (confirm('Hapus perawat ini?')) { staff.value = staff.value.filter(s => s.id !== id); openMenuId.value = null } }
+
+const fetchStaff = async () => {
+  loading.value = true
+  try {
+    const result = await api.get('/nurse/staff')
+    staff.value = result?.data || []
+  } catch {
+    showToast('Gagal memuat data perawat.', 'error')
+  } finally {
+    loading.value = false
+  }
+}
+
+const saveStaff = async () => {
+  try {
+    const payload = { 
+      name: form.value.name, 
+      email: `${form.value.name.replace(/\s+/g, '.').toLowerCase()}@rsrahmanrahim.id`,
+      password: 'perawat123',
+      nip: form.value.nip, 
+      jabatan: form.value.jabatan, 
+      unit: form.value.unit, 
+      shift: form.value.shift 
+    }
+    if (editingStaff.value) {
+      await api.put(`/nurse/staff/${editingStaff.value.id}`, payload)
+    } else {
+      await api.post('/nurse/staff', payload)
+    }
+    await fetchStaff()
+    closeModal()
+    showToast(editingStaff.value ? 'Perawat diperbarui.' : 'Perawat ditambahkan.')
+  } catch (error) {
+    showToast(error.message || 'Gagal menyimpan perawat.', 'error')
+  }
+}
+
+const deleteStaff = async (id) => {
+  if (!confirm('Hapus perawat ini? Data yang sudah dihapus tidak bisa dikembalikan.')) return
+  try {
+    await api.delete(`/nurse/staff/${id}`)
+    await fetchStaff()
+    openMenuId.value = null
+    showToast('Perawat berhasil dihapus.')
+  } catch (error) {
+    showToast(error.message || 'Gagal menghapus perawat.', 'error')
+  }
+}
 
 const handleEscape = (e) => { if (e.key === 'Escape') { openMenuId.value = null; if (showAddModal.value) closeModal() } }
-onMounted(() => document.addEventListener('keydown', handleEscape))
+onMounted(() => { fetchStaff(); document.addEventListener('keydown', handleEscape) })
 onUnmounted(() => document.removeEventListener('keydown', handleEscape))
 </script>
+
+<style scoped>
+.toast-enter-active, .toast-leave-active { transition: all 0.25s ease; }
+.toast-enter-from, .toast-leave-to { opacity: 0; transform: translateY(-10px); }
+</style>

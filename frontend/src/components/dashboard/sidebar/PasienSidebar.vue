@@ -95,11 +95,15 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { LayoutDashboard, Ticket, Calendar, User, BookOpen, Phone, LogOut } from 'lucide-vue-next'
-import { logoutUser } from '../../../utils/auth'
+import { logoutUser, getUserData, getPatientData } from '../../../utils/auth'
 import ConfirmModal from '../../shared/ConfirmModal.vue'
+
+const userData = getUserData()
+const patientData = getPatientData()
+const patientName = computed(() => userData?.name || patientData?.name || 'Pasien')
 
 // Props `isOpen` digunakan buat ngatur Sidebar kebuka/ketutup di mode mobile (HP)
 defineProps({

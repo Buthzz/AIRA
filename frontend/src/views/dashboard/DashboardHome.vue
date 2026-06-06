@@ -15,7 +15,7 @@
 
       <div class="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h2 class="text-2xl font-bold mb-1">Halo, Amanda Susanti!</h2>
+          <h2 class="text-2xl font-bold mb-1">Halo, {{ userName }}!</h2>
           <p class="text-white/80 text-sm">
             Semoga hari Anda menyenangkan. Berikut adalah ringkasan kesehatan Anda hari ini.
           </p>
@@ -42,8 +42,8 @@
         </div>
         <div>
           <p class="text-xs text-gray-text font-medium mb-1">Antrean Saat Ini</p>
-          <h3 class="text-2xl font-bold text-dark">02</h3>
-          <p class="text-xs text-action mt-1 font-medium">Poli Umum</p>
+          <h3 class="text-2xl font-bold text-dark">{{ activeQueueNumber }}</h3>
+          <p class="text-xs text-action mt-1 font-medium">{{ activeQueuePoli }}</p>
         </div>
       </div>
 
@@ -57,8 +57,8 @@
         </div>
         <div>
           <p class="text-xs text-gray-text font-medium mb-1">Total Kunjungan</p>
-          <h3 class="text-2xl font-bold text-dark">14</h3>
-          <p class="text-xs text-gray-500 mt-1">Dalam 6 month terakhir</p>
+          <h3 class="text-2xl font-bold text-dark">{{ totalVisits }}</h3>
+          <p class="text-xs text-gray-500 mt-1">Total kunjungan</p>
         </div>
       </div>
 
@@ -72,8 +72,8 @@
         </div>
         <div>
           <p class="text-xs text-gray-text font-medium mb-1">Resep Aktif</p>
-          <h3 class="text-2xl font-bold text-dark">1</h3>
-          <p class="text-xs text-purple-600 mt-1">Belum ditebus</p>
+          <h3 class="text-2xl font-bold text-dark">{{ activePrescriptions }}</h3>
+          <p class="text-xs text-purple-600 mt-1">Resep aktif</p>
         </div>
       </div>
     </div>
@@ -92,25 +92,26 @@
           >
         </div>
         <div class="p-5 flex-1">
-          <div class="bg-gray-50 border border-gray-100 rounded-xl p-4 flex gap-4 items-center">
+          <div v-if="nearestExamination" class="bg-gray-50 border border-gray-100 rounded-xl p-4 flex gap-4 items-center">
             <div
               class="w-14 h-14 bg-white rounded-lg shadow-sm flex flex-col items-center justify-center shrink-0 border border-gray-100"
             >
-              <span class="text-xs font-semibold text-red-500 uppercase">Okt</span>
-              <span class="text-xl font-bold text-dark leading-none mt-0.5">24</span>
+              <span class="text-xs font-semibold text-red-500 uppercase">{{ nearestExamination.month }}</span>
+              <span class="text-xl font-bold text-dark leading-none mt-0.5">{{ nearestExamination.day }}</span>
             </div>
             <div>
-              <h4 class="font-bold text-dark text-sm mb-1">Konsultasi Poli Umum</h4>
+              <h4 class="font-bold text-dark text-sm mb-1">{{ nearestExamination.title }}</h4>
               <p class="text-xs text-gray-text flex items-center gap-1.5 mb-1">
                 <Clock class="w-4 h-4 text-action" />
-                09:00 - 10:00 WIB
+                {{ nearestExamination.time }}
               </p>
               <p class="text-xs text-gray-text flex items-center gap-1.5">
                 <User class="w-4 h-4 text-action" />
-                Dr. Andi Pratama
+                {{ nearestExamination.doctor }}
               </p>
             </div>
           </div>
+          <p v-else class="text-sm text-gray-text text-center py-8">Tidak ada pemeriksaan terdekat.</p>
         </div>
       </div>
 
@@ -133,7 +134,7 @@
         </div>
         <div class="p-0 flex-1">
           <ul class="divide-y divide-light-border">
-            <li
+            <li v-for="visit in visitHistory" :key="visit.id"
               class="p-4 hover:bg-gray-50 flex items-center justify-between transition-colors cursor-pointer"
             >
               <div class="flex items-center gap-3">
@@ -143,27 +144,8 @@
                   <Activity class="w-5 h-5" />
                 </div>
                 <div>
-                  <p class="text-sm font-semibold text-dark">Poli Gigi</p>
-                  <p class="text-xs text-gray-text">12 Oktober 2026</p>
-                </div>
-              </div>
-              <span
-                class="px-2.5 py-1 bg-green-100 text-green-700 rounded-md text-[10px] font-bold tracking-wide"
-                >SELESAI</span
-              >
-            </li>
-            <li
-              class="p-4 hover:bg-gray-50 flex items-center justify-between transition-colors cursor-pointer"
-            >
-              <div class="flex items-center gap-3">
-                <div
-                  class="w-10 h-10 rounded-full flex items-center justify-center shrink-0 bg-mint text-primary"
-                >
-                  <Stethoscope class="w-5 h-5" />
-                </div>
-                <div>
-                  <p class="text-sm font-semibold text-dark">Poli Umum</p>
-                  <p class="text-xs text-gray-text">28 September 2026</p>
+                  <p class="text-sm font-semibold text-dark">{{ visit.poli_name || visit.poli }}</p>
+                  <p class="text-xs text-gray-text">{{ visit.date || visit.visit_date }}</p>
                 </div>
               </div>
               <span
@@ -172,6 +154,7 @@
               >
             </li>
           </ul>
+          <p v-if="visitHistory.length === 0" class="text-sm text-gray-text text-center py-8">Belum ada riwayat kunjungan.</p>
         </div>
       </div>
     </div>
@@ -179,17 +162,52 @@
 </template>
 
 <script setup>
-/*
- * HALAMAN UTAMA DASHBOARD PASIEN
- * Tampilan pertama yang dilihat pasien setelah login.
- * Menampilkan kartu ucapan selamat datang, metrik cepat (jumlah antrean aktif, dll),
- * dan daftar riwayat kunjungan.
- *
- * TODO (Backend):
- * 1. Tarik nama user yang sedang login untuk bagian "Halo, [Nama]!".
- * 2. Fetch data metrik dari API (Antrean Saat Ini, Total Kunjungan, Resep Aktif).
- * 3. Fetch list "Pemeriksaan Terdekat" dan "Riwayat Terakhir" dari database.
- */
+import { ref, computed, onMounted } from 'vue'
+import { Users, ClipboardList, Pill, Stethoscope, Activity, Clock, User } from 'lucide-vue-next'
+import { api, getUserData, getPatientData } from '../../utils/api'
 
-import { Users, ClipboardList, Pill, Stethoscope, Activity, Clock, User } from 'lucide-vue-next';
+const userData = getUserData()
+const patientData = getPatientData()
+const userName = computed(() => userData?.name || patientData?.name || 'Pasien')
+
+const activeQueueNumber = ref('0')
+const activeQueuePoli = ref('-')
+const totalVisits = ref(0)
+const activePrescriptions = ref(0)
+const nearestExamination = ref(null)
+const visitHistory = ref([])
+
+const fetchDashboard = async () => {
+  try {
+    const activeResult = await api.get('/api/patient/queues/active')
+    if (activeResult?.data) {
+      activeQueueNumber.value = activeResult.data.queue_estimate || '0'
+      activeQueuePoli.value = activeResult.data.poli_name || '-'
+      nearestExamination.value = {
+        month: activeResult.data.appointment_date
+          ? new Date(activeResult.data.appointment_date).toLocaleString('id', { month: 'short' })
+          : '-',
+        day: activeResult.data.appointment_date
+          ? new Date(activeResult.data.appointment_date).getDate()
+          : '-',
+        title: `Konsultasi ${activeResult.data.poli_name || 'Poli'}`,
+        time: activeResult.data.start_time
+          ? `${activeResult.data.start_time.slice(0, 5)} WIB`
+          : '-',
+        doctor: activeResult.data.doctor_name || '-',
+      }
+    }
+  } catch (_) {}
+
+  try {
+    const historyResult = await api.get('/api/patient/visits/history')
+    if (historyResult?.data) {
+      visitHistory.value = historyResult.data.slice(0, 5)
+      totalVisits.value = historyResult.data.length || 0
+      activePrescriptions.value = historyResult.data.reduce((sum, v) => sum + (v.medical_record?.prescriptions?.length || 0), 0)
+    }
+  } catch (_) {}
+}
+
+onMounted(fetchDashboard)
 </script>

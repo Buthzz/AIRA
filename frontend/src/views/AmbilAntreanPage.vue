@@ -572,6 +572,7 @@ const fetchJson = async (url, options = {}) => {
       'Content-Type': 'application/json',
       Accept: 'application/json',
     },
+    credentials: 'include',
     ...options,
   });
 

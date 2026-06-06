@@ -17,9 +17,9 @@
       </button>
       
       <div @click="$router.push('/dashboard/pasien/profil')" class="flex items-center gap-3 pl-4 sm:pl-6 border-l border-light-border cursor-pointer group">
-        <div class="w-8 h-8 bg-mint text-primary rounded-full flex items-center justify-center font-bold text-sm">A</div>
+        <div class="w-8 h-8 bg-mint text-primary rounded-full flex items-center justify-center font-bold text-sm">{{ initial }}</div>
         <div class="hidden sm:block text-left">
-          <p class="text-sm font-bold text-dark group-hover:text-primary transition-colors leading-none mb-1">Amanda</p>
+          <p class="text-sm font-bold text-dark group-hover:text-primary transition-colors leading-none mb-1">{{ patientName }}</p>
           <p class="text-xs text-gray-text leading-none font-medium">Pasien</p>
         </div>
       </div>
@@ -28,20 +28,23 @@
 </template>
 
 <script setup>
+import { computed } from 'vue'
 import { Menu, Bell } from 'lucide-vue-next'
 import { useRouter } from 'vue-router'
+import { getUserData, getPatientData } from '../../../utils/auth'
 
-// Router dipakai buat navigasi (misal pas klik profile mau dipindahin halamannya)
 const router = useRouter()
 
-// Props `pageTitle` ini dikirim dari layout induk supaya judul di header bisa dinamis
 defineProps({
-  pageTitle: {
-    type: String,
-    required: true
-  }
+  pageTitle: { type: String, required: true }
 })
-
-// Emit event ke parent layout pas tombol menu hamburger (mobile) diklik
 defineEmits(['toggle-menu', 'show-notifications'])
+
+const userData = getUserData()
+const patientData = getPatientData()
+const patientName = computed(() => {
+  const name = userData?.name || patientData?.name || 'Pasien'
+  return name.split(' ')[0]
+})
+const initial = computed(() => (patientName.value.charAt(0) || 'A').toUpperCase())
 </script>

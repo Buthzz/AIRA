@@ -221,13 +221,15 @@ const handleRegister = async () => {
 
   isSubmitting.value = true
   try {
+    const { confirmPassword, ...payload } = form.value
     const response = await fetch(`${API_BASE_URL}/api/register`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         Accept: 'application/json',
       },
-      body: JSON.stringify(form.value),
+      credentials: 'include',
+      body: JSON.stringify({ ...payload, confirmPassword }),
     })
 
     const result = await response.json()

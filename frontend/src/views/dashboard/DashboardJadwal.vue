@@ -89,7 +89,7 @@ const filteredDoctors = computed(() => {
 })
 
 const fetchJson = async (url, options = {}) => {
-  const res = await fetch(url, { headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, ...options })
+  const res = await fetch(url, { headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, credentials: 'include', ...options })
   const body = await res.json().catch(() => ({}))
   if (!res.ok) throw new Error(body.message || 'Terjadi kesalahan.')
   return body

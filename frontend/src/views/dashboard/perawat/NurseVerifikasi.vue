@@ -61,7 +61,7 @@
       <div class="p-5 border-b border-light-border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
         <div class="flex gap-2 flex-wrap">
           <span class="text-sm font-medium text-gray-text mr-1">Status:</span>
-          <button v-for="f in statusFilters" :key="f" @click="activeStatusFilter = f; currentPage = 1" class="px-4 py-1.5 rounded-full text-xs font-semibold transition-all" :class="activeStatusFilter === f ? 'bg-primary text-white shadow-md shadow-primary/20' : 'bg-gray-100 text-gray-text hover:bg-gray-200'">{{ f }}</button>
+          <button v-for="f in statusFilters" :key="f" @click="activeStatusFilter = f; currentPage = 1" class="px-4 py-1.5 rounded-full text-xs font-semibold transition-all" :class="activeStatusFilter === f ? 'bg-primary text-white shadow-md shadow-primary/20' : 'bg-gray-100 text-gray-text hover:bg-gray-200'">{{ statusLabels[f] || f }}</button>
         </div>
       </div>
 
@@ -103,11 +103,11 @@
               <td class="px-5 py-4 text-center">
                 <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold" :class="verificationStatusClass(row.verificationStatus)">
                   <span class="w-1.5 h-1.5 rounded-full" :class="verificationStatusDot(row.verificationStatus)"></span>
-                  {{ row.verificationStatus }}
+                  {{ statusLabels[row.verificationStatus] || row.verificationStatus }}
                 </span>
               </td>
               <td class="px-5 py-4 text-center">
-                <div class="flex items-center justify-center gap-1.5" v-if="row.verificationStatus === 'Pending'">
+                <div class="flex items-center justify-center gap-1.5" v-if="row.verificationStatus === 'pending'">
                   <button @click="verifyPatient(row)" class="px-3 py-1.5 bg-action text-white rounded-lg text-xs font-semibold hover:bg-action-hover transition-colors">Verifikasi</button>
                   <button @click="rejectPatient(row)" class="px-3 py-1.5 border border-error text-error rounded-lg text-xs font-semibold hover:bg-red-50 transition-colors">Tolak</button>
                 </div>
@@ -170,29 +170,54 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { Search, Clock, CircleCheck, XCircle, AlertTriangle, Eye, ChevronLeft, ChevronRight, X } from 'lucide-vue-next'
+import { api } from '../../../utils/api'
 
 const searchQuery = ref('')
 const activeStatusFilter = ref('Semua')
 const currentPage = ref(1)
 const perPage = 5
-const statusFilters = ['Semua', 'Pending', 'Terverifikasi', 'Ditolak']
+const statusFilters = ['Semua', 'pending', 'approved', 'rejected']
 const showDetailModal = ref(false)
 const selectedPatient = ref(null)
+const loading = ref(false)
 
-const patients = ref([
-  { id: 1, name: 'Budi Santoso', rm: 'RM-098234', nik: '3571-0809-9001-0001', initials: 'BS', avatarBg: 'bg-primary/10 text-primary', jenis: 'BPJS', keluhan: 'Demam tinggi dan batuk berdahak', dokumenLengkap: true, verificationStatus: 'Pending' },
-  { id: 2, name: 'Siti Rahayu', rm: 'RM-098235', nik: '3571-0809-9201-0002', initials: 'SR', avatarBg: 'bg-action/10 text-action', jenis: 'Umum', keluhan: 'Nyeri perut bagian bawah', dokumenLengkap: true, verificationStatus: 'Pending' },
-  { id: 3, name: 'Ahmad Fauzi', rm: 'RM-098236', nik: '3571-0809-7001-0003', initials: 'AF', avatarBg: 'bg-amber-50 text-amber-600', jenis: 'BPJS', keluhan: 'Kontrol pasca operasi', dokumenLengkap: false, verificationStatus: 'Pending' },
-  { id: 4, name: 'Rina Oktavia', rm: 'RM-098237', nik: '3571-0809-8401-0004', initials: 'RO', avatarBg: 'bg-surface text-primary', jenis: 'BPJS', keluhan: 'Sakit kepala berulang', dokumenLengkap: true, verificationStatus: 'Terverifikasi' },
-  { id: 5, name: 'Hendra K.', rm: 'RM-098238', nik: '3571-0809-8801-0005', initials: 'HK', avatarBg: 'bg-primary/10 text-primary', jenis: 'Umum', keluhan: 'Alergi kulit', dokumenLengkap: true, verificationStatus: 'Terverifikasi' },
-  { id: 6, name: 'Maya Sari', rm: 'RM-098239', nik: '3571-0809-9501-0006', initials: 'MS', avatarBg: 'bg-action/10 text-action', jenis: 'BPJS', keluhan: 'Dokumen rujukan tidak valid', dokumenLengkap: false, verificationStatus: 'Ditolak' },
-])
+const statusLabels = {
+  pending: 'Pending',
+  approved: 'Terverifikasi',
+  rejected: 'Ditolak',
+}
 
-const pendingCount = computed(() => patients.value.filter(p => p.verificationStatus === 'Pending').length)
-const verifiedCount = computed(() => patients.value.filter(p => p.verificationStatus === 'Terverifikasi').length)
-const rejectedCount = computed(() => patients.value.filter(p => p.verificationStatus === 'Ditolak').length)
+const patients = ref([])
+
+const pendingCount = computed(() => patients.value.filter(p => p.verificationStatus === 'pending').length)
+const verifiedCount = computed(() => patients.value.filter(p => p.verificationStatus === 'approved').length)
+const rejectedCount = computed(() => patients.value.filter(p => p.verificationStatus === 'rejected').length)
+
+const fetchQueue = async () => {
+  loading.value = true
+  try {
+    const result = await api.get('/api/queue', { appointment_date: new Date().toISOString().split('T')[0] })
+    const data = result?.data || result?.queues || []
+    patients.value = data.map((q, i) => ({
+      id: q.id,
+      name: q.patient?.name || q.name || '-',
+      rm: q.patient?.nik || q.nik || '-',
+      nik: q.patient?.nik || q.nik || '-',
+      initials: (q.patient?.name || q.name || '--').split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase(),
+      avatarBg: 'bg-primary/10 text-primary',
+      jenis: q.jenis || q.patient?.jenis || 'Umum',
+      keluhan: q.keluhan || '-',
+      dokumenLengkap: true,
+      verificationStatus: q.status === 'registered' ? 'pending' : q.status === 'in_progress' ? 'approved' : q.status === 'done' ? 'approved' : 'pending',
+    }))
+  } catch (e) {
+    console.error('Gagal fetch:', e)
+  } finally {
+    loading.value = false
+  }
+}
 
 const filteredData = computed(() => {
   return patients.value.filter(p => {
@@ -211,18 +236,37 @@ const paginatedData = computed(() => {
   return filteredData.value.slice(start, start + perPage)
 })
 
-const verifyPatient = (p) => { p.verificationStatus = 'Terverifikasi'; alert(`Pasien ${p.name} berhasil diverifikasi!`) }
-const rejectPatient = (p) => { if (confirm(`Tolak verifikasi ${p.name}?`)) p.verificationStatus = 'Ditolak' }
+const verifyPatient = async (p) => {
+  try {
+    await api.post(`/api/queue/${p.id}/status`, { status: 'called' })
+    p.verificationStatus = 'approved'
+  } catch (e) {
+    alert('Gagal: ' + e.message)
+  }
+}
+
+const rejectPatient = async (p) => {
+  if (!confirm(`Tolak verifikasi ${p.name}?`)) return
+  try {
+    await api.post(`/api/queue/${p.id}/status`, { status: 'cancelled' })
+    p.verificationStatus = 'rejected'
+  } catch (e) {
+    alert('Gagal: ' + e.message)
+  }
+}
+
 const viewDetail = (p) => { selectedPatient.value = p; showDetailModal.value = true }
 
 const verificationStatusClass = (s) => {
-  if (s === 'Pending') return 'bg-amber-50 text-amber-600'
-  if (s === 'Terverifikasi') return 'bg-action/10 text-action'
+  if (s === 'pending') return 'bg-amber-50 text-amber-600'
+  if (s === 'approved') return 'bg-action/10 text-action'
   return 'bg-red-50 text-error'
 }
 const verificationStatusDot = (s) => {
-  if (s === 'Pending') return 'bg-amber-500'
-  if (s === 'Terverifikasi') return 'bg-action'
+  if (s === 'pending') return 'bg-amber-500'
+  if (s === 'approved') return 'bg-action'
   return 'bg-error'
 }
+
+onMounted(fetchQueue)
 </script>

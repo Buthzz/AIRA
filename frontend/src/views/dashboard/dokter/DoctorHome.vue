@@ -15,17 +15,17 @@
       <!-- Greeting + Stats -->
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 class="text-2xl font-bold text-dark">Selamat Pagi, dr. Hendra</h1>
-          <p class="text-sm text-gray-text mt-1">Poli Penyakit Dalam • Selasa, 24 Okt 2023</p>
+          <h1 class="text-2xl font-bold text-dark">{{ greeting }}, {{ doctorName }}</h1>
+          <p class="text-sm text-gray-text mt-1">{{ doctorSpecialty }} • {{ currentDateStr }}</p>
         </div>
         <div class="flex gap-6">
           <div class="text-center">
             <p class="text-[10px] text-gray-text font-semibold uppercase tracking-wider">Antrean</p>
-            <p class="text-3xl font-bold text-primary">12</p>
+            <p class="text-3xl font-bold text-primary">{{ queueCount }}</p>
           </div>
           <div class="text-center">
             <p class="text-[10px] text-gray-text font-semibold uppercase tracking-wider">Selesai</p>
-            <p class="text-3xl font-bold text-action">8</p>
+            <p class="text-3xl font-bold text-action">{{ doneCount }}</p>
           </div>
         </div>
       </div>
@@ -42,37 +42,41 @@
       <!-- Current Patient -->
       <div class="bg-white rounded-2xl border border-light-border shadow-sm p-6">
         <!-- Patient Header -->
-        <div class="flex items-center justify-between mb-5">
+        <div v-if="currentPatient" class="flex items-center justify-between mb-5">
           <div class="flex items-center gap-3">
-            <div class="w-12 h-12 rounded-full bg-primary text-white flex items-center justify-center text-lg font-bold">BW</div>
+            <div class="w-12 h-12 rounded-full bg-primary text-white flex items-center justify-center text-lg font-bold">{{ patientInitials }}</div>
             <div>
-              <h3 class="text-lg font-bold text-dark">Budi Wijaya</h3>
-              <p class="text-sm text-gray-text">No. RM: 00-12-34-56 • BPJS</p>
+              <h3 class="text-lg font-bold text-dark">{{ currentPatient.name }}</h3>
+              <p class="text-sm text-gray-text">{{ currentPatient.rm }} • {{ currentPatient.jenis }}</p>
             </div>
           </div>
           <div class="flex gap-2">
-            <button class="px-4 py-2 border-2 border-light-border rounded-lg text-sm font-semibold text-dark hover:bg-gray-50 transition-colors">Riwayat</button>
-            <button class="px-4 py-2 bg-primary text-white rounded-lg text-sm font-semibold hover:bg-primary-dark transition-colors shadow-md shadow-primary/20">Selesai Periksa</button>
+            <button @click="submitExamination" :disabled="submitting" class="px-4 py-2 bg-primary text-white rounded-lg text-sm font-semibold hover:bg-primary-dark transition-colors shadow-md shadow-primary/20 disabled:opacity-50">
+              {{ submitting ? 'Menyimpan...' : 'Selesai Periksa' }}
+            </button>
           </div>
+        </div>
+        <div v-else class="text-center py-8 text-gray-text">
+          <p>Tidak ada pasien yang sedang diperiksa.</p>
         </div>
 
         <!-- Vital Signs -->
-        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+        <div v-if="currentPatient" class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
           <div class="border border-light-border rounded-xl p-3 text-center">
             <p class="text-xs text-gray-text font-medium">Tekanan Darah</p>
-            <p class="text-lg font-bold text-dark">120/80 <span class="text-xs font-medium text-gray-text">mmHg</span></p>
+            <p class="text-lg font-bold text-dark">{{ currentPatient.blood_pressure || '-' }} <span class="text-xs font-medium text-gray-text">mmHg</span></p>
           </div>
           <div class="border border-light-border rounded-xl p-3 text-center">
             <p class="text-xs text-gray-text font-medium">Nadi</p>
-            <p class="text-lg font-bold text-dark">78 <span class="text-xs font-medium text-gray-text">x/mnt</span></p>
+            <p class="text-lg font-bold text-dark">{{ currentPatient.pulse || '-' }} <span class="text-xs font-medium text-gray-text">x/mnt</span></p>
           </div>
           <div class="border border-light-border rounded-xl p-3 text-center">
             <p class="text-xs text-gray-text font-medium">Suhu</p>
-            <p class="text-lg font-bold text-dark">36.5 <span class="text-xs font-medium text-gray-text">°C</span></p>
+            <p class="text-lg font-bold text-dark">{{ currentPatient.temperature || '-' }} <span class="text-xs font-medium text-gray-text">°C</span></p>
           </div>
           <div class="border border-light-border rounded-xl p-3 text-center">
-            <p class="text-xs text-gray-text font-medium">Pernapasan</p>
-            <p class="text-lg font-bold text-dark">18 <span class="text-xs font-medium text-gray-text">x/mnt</span></p>
+            <p class="text-xs text-gray-text font-medium">SpO2</p>
+            <p class="text-lg font-bold text-dark">{{ currentPatient.spo2 || '-' }} <span class="text-xs font-medium text-gray-text">%</span></p>
           </div>
         </div>
 
@@ -109,31 +113,27 @@
           </button>
         </div>
         <div class="space-y-3">
-          <div v-for="(q, i) in queueList" :key="q.id" class="p-3 rounded-xl border transition-all" :class="q.status === 'Diperiksa' ? 'border-primary bg-mint/40' : 'border-light-border hover:bg-gray-50'">
+          <div v-for="(q, i) in queueList" :key="q.id" class="p-3 rounded-xl border transition-all" :class="q.status === 'in_progress' || q.status === 'called' ? 'border-primary bg-mint/40' : 'border-light-border hover:bg-gray-50'">
             <div class="flex items-center justify-between">
               <div class="flex items-center gap-3">
                 <span class="text-sm font-bold text-primary w-6">{{ String(i + 1).padStart(2, '0') }}</span>
                 <div>
                   <p class="text-sm font-semibold text-dark">{{ q.name }}</p>
-                  <p class="text-xs text-gray-text">{{ q.type }} • {{ q.kunjungan }}</p>
+                  <p class="text-xs text-gray-text">{{ q.type || q.jenis }} • {{ q.kunjungan || q.poli }}</p>
                 </div>
               </div>
-              <span v-if="q.status === 'Diperiksa'" class="px-2.5 py-1 rounded-md text-[10px] font-bold border border-primary text-primary">Diperiksa</span>
-              <span v-else-if="q.status === 'Menunggu'" class="px-2.5 py-1 rounded-md text-[10px] font-bold border border-light-border text-gray-text">Menunggu</span>
+              <span v-if="q.status === 'in_progress' || q.status === 'called'" class="px-2.5 py-1 rounded-md text-[10px] font-bold border border-primary text-primary">Diperiksa</span>
+              <span v-else-if="q.status === 'registered' || q.status === 'booked'" class="px-2.5 py-1 rounded-md text-[10px] font-bold border border-light-border text-gray-text">Menunggu</span>
             </div>
-            <!-- Action buttons for waiting patient -->
-            <div v-if="q.status === 'Menunggu' && i === 1" class="flex gap-2 mt-3">
-              <button class="flex-1 flex items-center justify-center gap-1.5 py-2 bg-gray-100 rounded-lg text-xs font-semibold text-dark hover:bg-gray-200 transition-colors">
-                <FileText class="w-3.5 h-3.5" /> Berkas
-              </button>
-              <button class="flex-1 flex items-center justify-center gap-1.5 py-2 bg-primary text-white rounded-lg text-xs font-semibold hover:bg-primary-dark transition-colors">
+            <div v-if="(q.status === 'registered' || q.status === 'booked') && i === 1" class="flex gap-2 mt-3">
+              <button @click="callNext(q)" class="flex-1 flex items-center justify-center gap-1.5 py-2 bg-primary text-white rounded-lg text-xs font-semibold hover:bg-primary-dark transition-colors">
                 <Megaphone class="w-3.5 h-3.5" /> Panggil
               </button>
             </div>
           </div>
         </div>
-        <button class="w-full text-center text-sm font-semibold text-primary hover:text-primary-dark mt-4 transition-colors">
-          Lihat Semua (12)
+        <button @click="$router.push('/dashboard/dokter/antrean')" class="w-full text-center text-sm font-semibold text-primary hover:text-primary-dark mt-4 transition-colors">
+          Lihat Semua ({{ queueCount }})
         </button>
       </div>
 
@@ -145,7 +145,7 @@
             <span class="text-xl font-bold text-primary leading-tight">24</span>
           </div>
           <h4 class="text-base font-bold text-dark">Jadwal Praktek</h4>
-          <p class="text-sm text-gray-text mt-1">08:00 - 14:00 • Poli Penyakit Dalam</p>
+          <p class="text-sm text-gray-text mt-1">{{ practiceSchedule }}</p>
           <div class="flex items-center gap-1.5 mt-2">
             <span class="w-2 h-2 bg-action rounded-full animate-pulse"></span>
             <span class="text-xs font-semibold text-action">Sedang praktek</span>
@@ -153,19 +153,146 @@
         </div>
       </div>
     </div>
+    <div v-if="toast.show" class="fixed top-20 right-6 z-50 bg-dark text-white px-5 py-3.5 rounded-xl shadow-xl flex items-center gap-3 transition-all">
+      <p class="text-sm font-medium">{{ toast.message }}</p>
+    </div>
   </div>
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { Info, SlidersHorizontal, FileText, Megaphone } from 'lucide-vue-next'
+import { api, getUserData } from '../../../utils/api'
 
+const userData = getUserData()
 const soap = ref({ subjective: '', objective: '', assessment: '', plan: '' })
+const queueList = ref([])
+const currentPatient = ref(null)
+const submitting = ref(false)
+const selectedQueueId = ref(null)
+const toast = ref({ show: false, message: '' })
 
-const queueList = ref([
-  { id: 1, name: 'Budi Wijaya', type: 'BPJS', kunjungan: 'Umum', status: 'Diperiksa' },
-  { id: 2, name: 'Siti Aminah', type: 'Asuransi', kunjungan: 'DM', status: 'Menunggu' },
-  { id: 3, name: 'Agus Pratama', type: 'Umum', kunjungan: 'Kontrol Rutin', status: 'Menunggu' },
-  { id: 4, name: 'Dewi Lestari', type: 'BPJS', kunjungan: 'Hipertensi', status: 'Menunggu' }
-])
+const doctorName = computed(() => userData?.name || 'dr. Hendra')
+const doctorSpecialty = ref('-')
+
+const greeting = computed(() => {
+  const hour = new Date().getHours()
+  if (hour < 10) return 'Selamat Pagi'
+  if (hour < 15) return 'Selamat Siang'
+  return 'Selamat Sore'
+})
+
+const currentDateStr = computed(() => {
+  return new Date().toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })
+})
+
+const todaySchedule = ref('Memuat...')
+const queueCount = computed(() => queueList.value.length)
+const doneCount = computed(() => queueList.value.filter(q => q.status === 'done').length)
+const practiceSchedule = computed(() => todaySchedule.value)
+
+const patientInitials = computed(() => {
+  if (!currentPatient.value?.name) return '--'
+  return currentPatient.value.name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase()
+})
+
+const fetchData = async () => {
+  try {
+    const today = new Date().toISOString().split('T')[0]
+    const [queueResult, scheduleResult] = await Promise.all([
+      api.get('/api/queue', { appointment_date: today }),
+      api.get('/doctor/schedules'),
+    ])
+    const sched = scheduleResult?.data || []
+    const todaysSched = sched.find(s => s.day_of_week === new Date().getDay())
+    todaySchedule.value = todaysSched
+      ? `${todaysSched.start_time.slice(0, 5)} - ${todaysSched.end_time.slice(0, 5)} • ${todaysSched.poli_name}`
+      : 'Tidak ada jadwal hari ini'
+    doctorSpecialty.value = todaysSched?.poli_name || userData?.specialty || 'Poli'
+    const data = queueResult?.data || []
+    queueList.value = data.map((q, i) => ({
+      id: q.id,
+      name: q.patient?.name || q.name || '-',
+      type: q.jenis || q.patient?.jenis || 'Umum',
+      kunjungan: q.poli_name || q.doctor_schedule?.poli?.name || '-',
+      status: q.status,
+      no: q.queue_number || q.queue_estimate || i + 1,
+      rm: q.patient?.rm || q.rm || '-',
+      selectionId: q.id,
+      scheduleId: q.doctor_schedule?.id,
+      poliName: q.doctor_schedule?.poli_name,
+    }))
+    const inProgress = queueList.value.find(q => q.status === 'in_progress' || q.status === 'called')
+    if (inProgress) {
+      selectedQueueId.value = inProgress.selectionId
+      try {
+        const detail = await api.get(`/api/doctor/queues/${inProgress.selectionId}/detail`)
+        const d = detail?.data || detail
+        currentPatient.value = {
+          id: d.id,
+          name: d.patient?.name || d.name || inProgress.name,
+          rm: d.patient?.rm || d.rm || inProgress.rm,
+          jenis: d.jenis || inProgress.type,
+          blood_pressure: d.screening?.blood_pressure || d.blood_pressure,
+          pulse: d.screening?.pulse || d.pulse,
+          temperature: d.screening?.temperature_c || d.temperature,
+          spo2: d.screening?.oxygen_saturation || d.spo2,
+        }
+        soap.value = {
+          subjective: d.subjective || '',
+          objective: d.objective || '',
+          assessment: d.assessment || '',
+          plan: d.plan || '',
+        }
+      } catch (_) {}
+    }
+  } catch (e) {
+    console.error('Gagal fetch data dokter:', e)
+  }
+}
+
+const callNext = async (q) => {
+  try {
+    await api.post('/api/queue/call-next', { doctor_schedule_id: q.scheduleId })
+    showToast(`Memanggil ${q.name}...`)
+    await fetchData()
+  } catch (e) {
+    showToast(e.message)
+  }
+}
+
+const submitExamination = async () => {
+  if (!selectedQueueId.value) return
+  submitting.value = true
+  try {
+    await api.post(`/api/doctor/queues/${selectedQueueId.value}/examination`, {
+      subjective: soap.value.subjective,
+      objective: soap.value.objective,
+      assessment: soap.value.assessment,
+      plan: soap.value.plan,
+    })
+    showToast('Pemeriksaan berhasil disimpan!')
+    soap.value = { subjective: '', objective: '', assessment: '', plan: '' }
+    currentPatient.value = null
+    selectedQueueId.value = null
+    await fetchData()
+  } catch (e) {
+    showToast('Gagal: ' + e.message)
+  } finally {
+    submitting.value = false
+  }
+}
+
+let pollTimer = null
+
+const showToast = (message) => {
+  toast.value = { show: true, message }
+  setTimeout(() => { toast.value.show = false }, 3000)
+}
+
+onMounted(() => {
+  fetchData()
+  pollTimer = setInterval(fetchData, 15000)
+})
+onUnmounted(() => { if (pollTimer) clearInterval(pollTimer) })
 </script>

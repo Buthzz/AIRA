@@ -10,6 +10,18 @@
 -->
 <template>
   <div class="space-y-6">
+    <!-- Toast Notification -->
+    <Teleport to="body">
+      <transition name="toast">
+        <div v-if="toast.show" class="fixed top-24 right-4 z-[100] max-w-sm w-[calc(100%-2rem)] rounded-xl shadow-lg p-4" :class="toast.type === 'error' ? 'bg-red-50 border border-red-200 text-red-700' : 'bg-green-50 border border-green-200 text-green-700'" role="alert">
+          <div class="flex items-start justify-between gap-3">
+            <p class="text-sm font-medium leading-relaxed">{{ toast.message }}</p>
+            <button type="button" class="text-lg leading-none hover:opacity-70" @click="toast.show = false">&times;</button>
+          </div>
+        </div>
+      </transition>
+    </Teleport>
+
     <!-- Page Header -->
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
       <div>
@@ -171,8 +183,14 @@
         </table>
       </div>
 
+      <!-- Loading State -->
+      <div v-if="loading" class="p-12 text-center">
+        <div class="w-8 h-8 border-4 border-primary/30 border-t-primary rounded-full animate-spin mx-auto mb-4"></div>
+        <p class="text-sm text-gray-text">Memuat artikel...</p>
+      </div>
+
       <!-- Empty State -->
-      <div v-if="filteredArticles.length === 0" class="p-12 text-center">
+      <div v-if="!loading && filteredArticles.length === 0" class="p-12 text-center">
         <div class="w-16 h-16 bg-gray-50 rounded-full flex items-center justify-center mx-auto mb-4">
           <Search class="w-8 h-8 text-gray-400" />
         </div>
@@ -268,6 +286,8 @@ import {
   ChevronLeft, ChevronRight, X,
   FileText, CircleCheck, FilePen, Tags
 } from 'lucide-vue-next'
+import { getUserData } from '../../../utils/auth'
+import { api } from '../../../utils/api'
 
 const searchQuery = ref('')
 const activeCategory = ref('Semua')
@@ -276,6 +296,9 @@ const perPage = 5
 const openMenuId = ref(null)
 const showModal = ref(false)
 const editingArticle = ref(null)
+const loading = ref(false)
+const errorMessage = ref('')
+const toast = ref({ show: false, message: '', type: 'success' })
 
 const categories = ['Semua', 'Jantung', 'Gizi & Diet', 'Kesehatan Mental', 'Lansia', 'Info BPJS']
 
@@ -283,86 +306,7 @@ const form = ref({
   title: '', category: '', readTime: '', image: '', excerpt: '', content: ''
 })
 
-// Data artikel (TODO Backend: Fetch dari API /api/admin/articles)
-const articles = ref([
-  {
-    id: 1,
-    title: 'Tips Menjaga Kesehatan Jantung di Usia Muda',
-    excerpt: 'Penyakit jantung tak lagi hanya menyerang orang tua. Ketahui cara mencegahnya sejak dini dengan pola makan dan olahraga yang tepat.',
-    category: 'Jantung',
-    image: '/images/icons/dashboard-user-pusat-edukasi/Tips%20Menjaga%20Jantung.webp',
-    date: '12 Okt 2023',
-    readTime: '4 min',
-    author: 'Dr. Sarah Wijaya',
-    status: 'Published'
-  },
-  {
-    id: 2,
-    title: 'Panduan Diet Sehat untuk Penderita Diabetes',
-    excerpt: 'Mengatur pola makan adalah kunci utama mengendalikan gula darah. Berikut adalah panduan gizi dan daftar makanan yang dianjurkan.',
-    category: 'Gizi & Diet',
-    image: '/images/icons/dashboard-user-pusat-edukasi/Diet%20Sehat.webp',
-    date: '08 Okt 2023',
-    readTime: '5 min',
-    author: 'Dr. Anita Rahman',
-    status: 'Published'
-  },
-  {
-    id: 3,
-    title: 'Pentingnya Menjaga Kesehatan Mental di Tempat Kerja',
-    excerpt: 'Stres kerja bisa memicu berbagai masalah kesehatan fisik. Pelajari teknik manajemen stres yang efektif untuk keseimbangan hidup.',
-    category: 'Kesehatan Mental',
-    image: '/images/icons/dashboard-user-pusat-edukasi/Mental%20Health.webp',
-    date: '25 Sep 2023',
-    readTime: '6 min',
-    author: 'Dr. Maya Sari',
-    status: 'Published'
-  },
-  {
-    id: 4,
-    title: 'Senam Lansia: Manfaat dan Gerakan Sederhana',
-    excerpt: 'Tetap aktif di usia senja sangat penting untuk menjaga kepadatan tulang dan fungsi sendi. Ikuti panduan gerakan aman berikut ini.',
-    category: 'Lansia',
-    image: '/images/icons/dashboard-user-pusat-edukasi/Senam%20Lansia.webp',
-    date: '18 Sep 2023',
-    readTime: '3 min',
-    author: 'Dr. Budi Santoso',
-    status: 'Published'
-  },
-  {
-    id: 5,
-    title: 'Mengenal Alur Rujukan BPJS Kesehatan',
-    excerpt: 'Sering bingung dengan prosedur BPJS? Artikel ini membahas tuntas langkah-langkah mulai dari faskes tingkat pertama hingga spesialis.',
-    category: 'Info BPJS',
-    image: '/images/icons/dashboard-user-pusat-edukasi/Mengenal%20BPJS.webp',
-    date: '10 Sep 2023',
-    readTime: '5 min',
-    author: 'Admin RS',
-    status: 'Published'
-  },
-  {
-    id: 6,
-    title: 'Manfaat Olahraga Kardio untuk Kesehatan Jantung',
-    excerpt: 'Olahraga kardio bukan hanya membakar kalori, tapi juga memperkuat otot jantung dan meningkatkan sirkulasi darah.',
-    category: 'Jantung',
-    image: '/images/Gedung RS Rahman Rahim.webp',
-    date: '05 Sep 2023',
-    readTime: '4 min',
-    author: 'Dr. Sarah Wijaya',
-    status: 'Draft'
-  },
-  {
-    id: 7,
-    title: 'Panduan Makan Seimbang Gizi untuk Ibu Hamil',
-    excerpt: 'Nutrisi yang tepat selama kehamilan sangat penting untuk kesehatan ibu dan perkembangan janin.',
-    category: 'Gizi & Diet',
-    image: '/images/Gedung RS Rahman Rahim.webp',
-    date: '01 Sep 2023',
-    readTime: '7 min',
-    author: 'Dr. Anita Rahman',
-    status: 'Draft'
-  }
-])
+const articles = ref([])
 
 const publishedCount = computed(() => articles.value.filter(a => a.status === 'Published').length)
 const draftCount = computed(() => articles.value.filter(a => a.status === 'Draft').length)
@@ -408,28 +352,105 @@ const editArticle = (article) => {
 
 const closeModal = () => { showModal.value = false; editingArticle.value = null }
 
-const togglePublish = (article) => {
-  article.status = article.status === 'Published' ? 'Draft' : 'Published'
-  openMenuId.value = null
+const showToast = (message, type = 'success') => {
+  toast.value = { show: true, message, type }
+  setTimeout(() => { toast.value.show = false }, 3000)
 }
 
-const deleteArticle = (id) => {
-  if (confirm('Hapus artikel ini? Artikel yang sudah dihapus tidak bisa dikembalikan.')) {
-    articles.value = articles.value.filter(a => a.id !== id)
-    openMenuId.value = null
+const fetchArticles = async () => {
+  loading.value = true
+  errorMessage.value = ''
+  try {
+    const result = await api.get('/api/admin/articles')
+    articles.value = result?.data || []
+  } catch (error) {
+    errorMessage.value = error.message || 'Gagal memuat artikel.'
+    showToast(errorMessage.value, 'error')
+  } finally {
+    loading.value = false
   }
 }
 
-// TODO (Backend): Panggil API POST/PUT /api/admin/articles
-const saveDraft = () => { alert('Artikel disimpan sebagai draft! (TODO: Panggil API)'); closeModal() }
-const publishArticle = () => { alert(editingArticle.value ? 'Artikel diperbarui! (TODO: API PUT)' : 'Artikel dipublish! (TODO: API POST)'); closeModal() }
+const togglePublish = async (article) => {
+  try {
+    const newStatus = article.status === 'Published' ? false : true
+    await api.put(`/admin/articles/${article.id}`, { is_published: newStatus })
+    await fetchArticles()
+    openMenuId.value = null
+    showToast(newStatus ? 'Artikel berhasil dipublish.' : 'Artikel diunpublish.')
+  } catch (error) {
+    showToast(error.message || 'Gagal mengubah status.', 'error')
+  }
+}
+
+const deleteArticle = async (id) => {
+  if (!confirm('Hapus artikel ini? Artikel yang sudah dihapus tidak bisa dikembalikan.')) return
+  try {
+    await api.delete(`/admin/articles/${id}`)
+    await fetchArticles()
+    openMenuId.value = null
+    showToast('Artikel berhasil dihapus.')
+  } catch (error) {
+    showToast(error.message || 'Gagal menghapus artikel.', 'error')
+  }
+}
+
+const saveDraft = async () => {
+  try {
+    const payload = {
+      title: form.value.title,
+      category: form.value.category,
+      read_time: form.value.readTime,
+      image: form.value.image,
+      excerpt: form.value.excerpt,
+      content: form.value.content,
+      is_published: false,
+    }
+    if (editingArticle.value) {
+      await api.put(`/admin/articles/${editingArticle.value.id}`, payload)
+    } else {
+      await api.post('/api/admin/articles', payload)
+    }
+    await fetchArticles()
+    closeModal()
+    showToast(editingArticle.value ? 'Artikel diperbarui.' : 'Artikel disimpan sebagai draft.')
+  } catch (error) {
+    showToast(error.message || 'Gagal menyimpan artikel.', 'error')
+  }
+}
+
+const publishArticle = async () => {
+  try {
+    const payload = {
+      title: form.value.title,
+      category: form.value.category,
+      read_time: form.value.readTime,
+      image: form.value.image,
+      excerpt: form.value.excerpt,
+      content: form.value.content,
+      is_published: true,
+    }
+    if (editingArticle.value) {
+      await api.put(`/admin/articles/${editingArticle.value.id}`, payload)
+    } else {
+      await api.post('/api/admin/articles', payload)
+    }
+    await fetchArticles()
+    closeModal()
+    showToast(editingArticle.value ? 'Artikel diperbarui.' : 'Artikel berhasil dipublish!')
+  } catch (error) {
+    showToast(error.message || 'Gagal mempublish artikel.', 'error')
+  }
+}
 
 const handleEscape = (e) => { if (e.key === 'Escape') { openMenuId.value = null; if (showModal.value) closeModal() } }
-onMounted(() => document.addEventListener('keydown', handleEscape))
+onMounted(() => { fetchArticles(); document.addEventListener('keydown', handleEscape) })
 onUnmounted(() => document.removeEventListener('keydown', handleEscape))
 </script>
 
 <style scoped>
 .scrollbar-hide::-webkit-scrollbar { display: none; }
 .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+.toast-enter-active, .toast-leave-active { transition: all 0.25s ease; }
+.toast-enter-from, .toast-leave-to { opacity: 0; transform: translateY(-10px); }
 </style>

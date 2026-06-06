@@ -14,8 +14,13 @@
         </a>
       </div>
 
+      <!-- Loading -->
+      <div v-if="loading" class="text-center py-12">
+        <div class="w-8 h-8 border-4 border-primary/30 border-t-primary rounded-full animate-spin mx-auto"></div>
+      </div>
+
       <!-- Poli Cards Grid -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+      <div v-else class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
         <div
           v-for="(poli, index) in poliList"
           :key="poli.id"
@@ -27,42 +32,35 @@
           <div class="flex items-start justify-between mb-3">
             <div class="flex items-center gap-3">
               <div class="w-10 h-10 bg-mint rounded-lg flex items-center justify-center text-primary group-hover:scale-105 transition-transform duration-300">
-                <SvgIcon :name="poli.icon" size="sm" />
+                <SvgIcon name="hospital" size="sm" />
               </div>
               <div>
                 <h3 class="font-semibold text-dark text-base">{{ poli.name }}</h3>
-                <p class="text-gray-text text-xs">{{ poli.doctor }}</p>
+                <p class="text-gray-text text-xs">{{ poli.doctor || '-' }}</p>
+                <p v-if="poli.jam" class="text-[10px] text-gray-400 mt-0.5">{{ poli.jam }} WIB</p>
               </div>
             </div>
-            <StatusChip :status="poli.status" :label="poli.status" />
+            <StatusChip status="success" label="Buka" v-if="poli.status === 'Buka'" />
+            <StatusChip status="inactive" label="Tutup" v-else />
           </div>
 
           <!-- Patient Count -->
           <div class="flex items-center justify-between text-sm mb-4">
-            <span class="text-gray-text">Sisa Kuota</span>
-            <span class="font-medium" :class="poli.isAvailable ? 'text-primary' : 'text-error'">
-              {{ poli.patientCount }} Pasien
+            <span class="text-gray-text">Jam Praktek</span>
+            <span class="font-medium" :class="poli.status === 'Buka' ? 'text-primary' : 'text-error'">
+              {{ poli.jam || '-' }}
             </span>
-          </div>
-
-          <!-- Progress bar -->
-          <div class="w-full bg-surface rounded-full h-1.5 mb-4">
-            <div
-              class="h-1.5 rounded-full transition-all duration-500"
-              :class="poli.isAvailable ? 'bg-action' : 'bg-error'"
-              :style="{ width: Math.min((poli.patientCount / poli.maxPatient) * 100, 100) + '%' }"
-            ></div>
           </div>
 
           <!-- Action -->
           <button
-            :disabled="!poli.isAvailable"
+            :disabled="poli.status !== 'Buka'"
             class="w-full py-2.5 rounded-xl text-sm font-semibold transition-all duration-300"
             :class="poli.isAvailable
               ? 'bg-action hover:bg-action-hover text-white hover:shadow-md active:scale-[0.98]'
               : 'bg-gray-100 text-gray-400 cursor-not-allowed'"
           >
-            {{ poli.isAvailable ? 'Ambil Antrean' : 'Poli Jadwal Lain' }}
+            {{ poli.status === 'Buka' ? 'Ambil Antrean' : 'Poli Lain' }}
           </button>
         </div>
       </div>
@@ -71,16 +69,28 @@
 </template>
 
 <script setup>
-/*
- * KOMPONEN JADWAL POLI
- * Menampilkan kartu-kartu poli yang buka hari ini beserta sisa kuota antreannya.
- */
-import StatusChip from '../shared/StatusChip.vue'
+import { ref, onMounted } from 'vue'
+import { Clock } from 'lucide-vue-next'
 import SvgIcon from '../shared/SvgIcon.vue'
-import { ChevronRight } from 'lucide-vue-next'
-import { HomeController } from '../../controllers/HomeController.js'
+import StatusChip from '../shared/StatusChip.vue'
 
-// TODO (Backend): Data jadwal poli dan sisa kuota ini harusnya realtime.
-// Nanti ganti fungsi mock ini dengan pemanggilan API (misal GET /api/poli/today).
-const poliList = HomeController.getPoliSchedules()
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'
+
+const poliList = ref([])
+const loading = ref(true)
+
+const fetchPoli = async () => {
+  loading.value = true
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/poli-schedule/today`, { credentials: 'include' })
+    const result = await res.json()
+    poliList.value = result?.data || []
+  } catch (_) {
+    poliList.value = []
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(fetchPoli)
 </script>

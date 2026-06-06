@@ -2,15 +2,19 @@
 
 namespace App\Http\Controllers;
 
+use App\Events\QueueUpdated;
 use App\Models\DoctorSchedule;
 use App\Models\Patient;
 use App\Models\PatientScheduleSelection;
+use App\Models\PoliQueueSession;
 use App\Models\User;
+use App\Models\SystemConfig;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Database\QueryException;
 use Illuminate\Validation\Rule;
+use Illuminate\Support\Str;
 
 class DoctorScheduleController extends Controller
 {
@@ -166,9 +170,13 @@ class DoctorScheduleController extends Controller
             'search' => ['nullable', 'string', 'max:100'],
             'poli_id' => ['nullable', 'integer', 'exists:polis,id'],
             'day_of_week' => ['nullable', 'integer', 'between:0,6'],
+            'appointment_date' => ['nullable', 'date'],
         ]);
 
         $search = $validated['search'] ?? null;
+        $apptDate = isset($validated['appointment_date'])
+            ? Carbon::parse($validated['appointment_date'])->toDateString()
+            : now()->toDateString();
 
         $schedules = DoctorSchedule::query()
             ->with(['doctor:id,name', 'poli:id,code,name'])
@@ -193,7 +201,7 @@ class DoctorScheduleController extends Controller
             ->get()
             ->groupBy(fn ($schedule) => $schedule->doctor_id.'-'.$schedule->poli_id)
             ->values()
-            ->map(function ($group) {
+            ->map(function ($group) use ($apptDate) {
                 $first = $group->first();
 
                 return [
@@ -202,7 +210,14 @@ class DoctorScheduleController extends Controller
                     'poli_id' => $first->poli_id,
                     'poli_code' => $first->poli->code,
                     'poli_name' => $first->poli->name,
-                    'schedules' => $group->map(function ($item) {
+                    'schedules' => $group->map(function ($item) use ($apptDate) {
+                        $bookedCount = PatientScheduleSelection::query()
+                            ->where('doctor_schedule_id', $item->id)
+                            ->whereDate('appointment_date', $apptDate)
+                            ->whereIn('status', ['registered', 'booked', 'called', 'in_progress'])
+                            ->count();
+                        $remaining = max(0, (int) ($item->default_quota ?? 30) - $bookedCount);
+
                         return [
                             'doctor_schedule_id' => $item->id,
                             'day_of_week' => $item->day_of_week,
@@ -210,6 +225,8 @@ class DoctorScheduleController extends Controller
                             'start_time' => $item->start_time,
                             'end_time' => $item->end_time,
                             'default_quota' => $item->default_quota,
+                            'booked' => $bookedCount,
+                            'remaining_quota' => $remaining,
                         ];
                     })->values(),
                 ];
@@ -226,7 +243,8 @@ class DoctorScheduleController extends Controller
         $validated = $request->validate([
             'doctor_schedule_id' => ['required', 'integer', 'exists:doctor_schedules,id'],
             'appointment_date' => ['required', 'date', 'after_or_equal:today'],
-            'patient_id' => ['nullable', 'integer', 'exists:patients,id'],
+            'is_priority' => ['nullable', 'boolean'],
+            'priority_note' => ['nullable', 'string', 'max:255'],
         ]);
 
         $schedule = DoctorSchedule::query()->findOrFail($validated['doctor_schedule_id']);
@@ -240,27 +258,31 @@ class DoctorScheduleController extends Controller
             ], 422);
         }
 
-        $patientId = $validated['patient_id'] ?? optional(auth()->user()?->patient)->id;
+        $session = PoliQueueSession::query()
+            ->where('poli_id', $schedule->poli_id)
+            ->whereDate('queue_date', $appointmentDate->toDateString())
+            ->first();
 
-        if (! $patientId) {
+        if ($session && ! $session->is_open) {
             return response()->json([
-                'message' => 'patient_id wajib dikirim jika user belum login sebagai pasien.',
+                'message' => 'Sesi antrean poli sedang ditutup.',
+            ], 409);
+        }
+
+        $patient = $request->user()->patient;
+        if (! $patient) {
+            return response()->json([
+                'message' => 'Data pasien tidak ditemukan. Silakan lengkapi profil terlebih dahulu.',
             ], 422);
         }
+        $patientId = (int) $patient->id;
 
-        $patientExists = Patient::query()->whereKey($patientId)->exists();
-        if (! $patientExists) {
-            return response()->json([
-                'message' => 'Data pasien tidak ditemukan.',
-            ], 404);
-        }
-
-        $selection = DB::transaction(function () use ($schedule, $appointmentDate, $patientId) {
+        $selection = DB::transaction(function () use ($schedule, $appointmentDate, $patientId, $validated, $session) {
             $existing = PatientScheduleSelection::query()
                 ->where('patient_id', $patientId)
                 ->where('doctor_schedule_id', $schedule->id)
                 ->whereDate('appointment_date', $appointmentDate->toDateString())
-                ->where('status', 'booked')
+                ->whereIn('status', ['registered', 'booked', 'called', 'in_progress'])
                 ->first();
 
             if ($existing) {
@@ -270,21 +292,38 @@ class DoctorScheduleController extends Controller
             $bookedCount = PatientScheduleSelection::query()
                 ->where('doctor_schedule_id', $schedule->id)
                 ->whereDate('appointment_date', $appointmentDate->toDateString())
-                ->where('status', 'booked')
+                ->whereIn('status', ['registered', 'booked', 'called', 'in_progress'])
                 ->lockForUpdate()
                 ->count();
 
-            if ($bookedCount >= (int) $schedule->default_quota) {
+            $globalConfig = SystemConfig::query()->where('key', 'operational_settings')->first();
+            $globalDefaultQuota = (int) ($globalConfig?->value['default_quota_per_session'] ?? 30);
+            $quota = (int) ($session?->quota_override ?: $schedule->default_quota ?: $globalDefaultQuota);
+            if ($bookedCount >= $quota) {
                 return ['type' => 'full', 'data' => null];
             }
+
+            $queueEstimate = PatientScheduleSelection::query()
+                ->where('doctor_schedule_id', $schedule->id)
+                ->whereDate('appointment_date', $appointmentDate->toDateString())
+                ->whereIn('status', ['registered', 'booked', 'called', 'in_progress'])
+                ->lockForUpdate()
+                ->count() + 1;
 
             $created = PatientScheduleSelection::query()->create([
                 'patient_id' => $patientId,
                 'doctor_schedule_id' => $schedule->id,
                 'appointment_date' => $appointmentDate->toDateString(),
-                'queue_estimate' => $bookedCount + 1,
-                'status' => 'booked',
+                'queue_estimate' => $queueEstimate,
+                'is_priority' => (bool) ($validated['is_priority'] ?? false),
+                'priority_note' => $validated['priority_note'] ?? null,
+                'registration_channel' => 'online',
+                'qr_token' => Str::upper(Str::random(40)),
+                'qr_issued_at' => now(),
+                'status' => 'registered',
             ]);
+
+            event(new QueueUpdated($created->fresh(), 'registered'));
 
             return ['type' => 'created', 'data' => $created];
         });
@@ -308,18 +347,40 @@ class DoctorScheduleController extends Controller
         ], 201);
     }
 
+    public function doctorMySchedules(Request $request)
+    {
+        $schedules = DoctorSchedule::query()
+            ->with(['poli:id,name'])
+            ->where('doctor_id', $request->user()->id)
+            ->where('is_active', true)
+            ->orderBy('day_of_week')
+            ->orderBy('start_time')
+            ->get()
+            ->map(fn ($item) => [
+                'id' => $item->id,
+                'day_of_week' => $item->day_of_week,
+                'day_label' => $this->dayLabel($item->day_of_week),
+                'start_time' => $item->start_time,
+                'end_time' => $item->end_time,
+                'poli_name' => $item->poli->name,
+                'poli_id' => $item->poli_id,
+            ]);
+
+        return response()->json([
+            'message' => 'Jadwal praktik berhasil diambil.',
+            'data' => $schedules,
+        ]);
+    }
+
     public function patientActiveQueue(Request $request)
     {
-        $validated = $request->validate([
-            'patient_id' => ['nullable', 'integer', 'exists:patients,id'],
-        ]);
-
-        $patientId = $validated['patient_id'] ?? optional(auth()->user()?->patient)->id;
-        if (! $patientId) {
+        $patient = $request->user()->patient;
+        if (! $patient) {
             return response()->json([
-                'message' => 'patient_id wajib dikirim jika user belum login sebagai pasien.',
+                'message' => 'Data pasien tidak ditemukan. Silakan lengkapi profil terlebih dahulu.',
             ], 422);
         }
+        $patientId = (int) $patient->id;
 
         $activeQueue = PatientScheduleSelection::query()
             ->with([
@@ -327,7 +388,7 @@ class DoctorScheduleController extends Controller
                 'doctorSchedule.poli:id,name',
             ])
             ->where('patient_id', $patientId)
-            ->where('status', 'booked')
+            ->whereIn('status', ['registered', 'booked', 'called', 'in_progress'])
             ->orderByDesc('appointment_date')
             ->orderByDesc('id')
             ->first();
@@ -344,7 +405,14 @@ class DoctorScheduleController extends Controller
         $poliName = $schedule?->poli?->name;
 
         $queueNumber = (int) ($activeQueue->queue_estimate ?? 0);
-        $currentNumber = max($queueNumber - 1, 0);
+
+        $currentlyServedNumber = PatientScheduleSelection::query()
+            ->where('doctor_schedule_id', $activeQueue->doctor_schedule_id)
+            ->whereDate('appointment_date', optional($activeQueue->appointment_date)->toDateString())
+            ->whereIn('status', ['called', 'in_progress'])
+            ->max('queue_estimate');
+
+        $currentNumber = (int) ($currentlyServedNumber ?? 0);
 
         return response()->json([
             'message' => 'Antrean aktif berhasil diambil.',
@@ -353,7 +421,9 @@ class DoctorScheduleController extends Controller
                 'status' => $activeQueue->status,
                 'appointment_date' => optional($activeQueue->appointment_date)->toDateString(),
                 'queue_estimate' => $queueNumber,
+                'queue_number' => $queueNumber > 0 ? 'A-'.str_pad((string) $queueNumber, 3, '0', STR_PAD_LEFT) : null,
                 'current_number' => $currentNumber,
+                'current_queue_number' => $currentNumber > 0 ? 'A-'.str_pad((string) $currentNumber, 3, '0', STR_PAD_LEFT) : null,
                 'doctor_schedule_id' => $activeQueue->doctor_schedule_id,
                 'doctor_name' => $doctorName,
                 'poli_name' => $poliName,
