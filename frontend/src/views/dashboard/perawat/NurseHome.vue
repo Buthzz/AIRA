@@ -196,7 +196,7 @@ const fetchData = async () => {
     const data = result?.data || result?.queues || []
     activeQueueList.value = data.slice(0, 8).map((q, i) => ({
       id: q.id,
-      no: q.queue_number || `A-${String(i + 1).padStart(2, '0')}`,
+      no: q.queue_number || (q.patient_type === 'bpjs' ? 'B' : 'A') + '-' + String(i + 1).padStart(2, '0'),
       name: q.patient?.name || q.name || '-',
       poli: q.poli_name || q.doctor_schedule?.poli?.name || '-',
       time: q.start_time ? `${q.start_time.slice(0, 5)} WIB` : '-',

@@ -11,6 +11,8 @@ use Illuminate\Database\Eloquent\Model;
     'blood_pressure',
     'temperature_c',
     'oxygen_saturation',
+    'height_cm',
+    'weight_kg',
     'chief_complaint',
     'notes',
 ])]

@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Model;
     'is_priority',
     'priority_note',
     'registration_channel',
+    'patient_type',
     'qr_token',
     'qr_issued_at',
     'qr_verified_at',

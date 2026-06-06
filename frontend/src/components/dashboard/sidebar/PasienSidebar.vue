@@ -49,6 +49,14 @@
         Jadwal Dokter
       </router-link>
       <router-link 
+        to="/dashboard/pasien/rekam-medis" 
+        class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors"
+        :class="route.path === '/dashboard/pasien/rekam-medis' ? 'bg-mint text-primary' : 'text-gray-text hover:bg-gray-50 hover:text-dark'"
+      >
+        <FileText class="w-5 h-5" />
+        Rekam Medis
+      </router-link>
+      <router-link 
         to="/dashboard/pasien/profil" 
         class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors"
         :class="route.path === '/dashboard/pasien/profil' ? 'bg-mint text-primary' : 'text-gray-text hover:bg-gray-50 hover:text-dark'"
@@ -97,7 +105,7 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { LayoutDashboard, Ticket, Calendar, User, BookOpen, Phone, LogOut } from 'lucide-vue-next'
+import { LayoutDashboard, Ticket, Calendar, User, BookOpen, Phone, LogOut, FileText } from 'lucide-vue-next'
 import { logoutUser, getUserData, getPatientData } from '../../../utils/auth'
 import ConfirmModal from '../../shared/ConfirmModal.vue'
 

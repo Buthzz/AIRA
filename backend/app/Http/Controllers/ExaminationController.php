@@ -19,6 +19,8 @@ class ExaminationController extends Controller
             'blood_pressure' => ['nullable', 'string', 'max:20'],
             'temperature_c' => ['nullable', 'numeric', 'between:30,45'],
             'oxygen_saturation' => ['nullable', 'integer', 'between:50,100'],
+            'height_cm' => ['nullable', 'numeric', 'between:20,300'],
+            'weight_kg' => ['nullable', 'numeric', 'between:1,500'],
             'chief_complaint' => ['nullable', 'string'],
             'notes' => ['nullable', 'string'],
         ]);
@@ -159,7 +161,7 @@ class ExaminationController extends Controller
                     'name' => $p?->name ?? '-',
                     'nik' => $p?->nik ?? '-',
                     'gender' => $p?->gender ?? '-',
-                    'age' => $p?->date_of_birth ? now()->diffInYears($p->date_of_birth) : '-',
+                    'age' => $p?->date_of_birth ? \Carbon\Carbon::parse($p->date_of_birth)->age : '-',
                     'last_visit' => $first->appointment_date?->toDateString(),
                     'poli_name' => $first->doctorSchedule?->poli?->name ?? '-',
                     'visit_count' => $visits->count(),
@@ -171,6 +173,30 @@ class ExaminationController extends Controller
         return response()->json([
             'message' => 'Daftar pasien dokter berhasil diambil.',
             'data' => $queues,
+        ]);
+    }
+
+    public function doctorPatientHistory(Request $request, \App\Models\Patient $patient)
+    {
+        $doctorId = (int) $request->user()->id;
+
+        $history = PatientScheduleSelection::query()
+            ->with([
+                'doctorSchedule.doctor:id,name',
+                'doctorSchedule.poli:id,name',
+                'screening',
+                'medicalRecord',
+            ])
+            ->where('patient_id', $patient->id)
+            ->where('status', 'done')
+            ->whereHas('doctorSchedule', fn ($q) => $q->where('doctor_id', $doctorId))
+            ->orderByDesc('appointment_date')
+            ->orderByDesc('id')
+            ->get();
+
+        return response()->json([
+            'message' => 'Riwayat kunjungan pasien berhasil diambil.',
+            'data' => $history,
         ]);
     }
 

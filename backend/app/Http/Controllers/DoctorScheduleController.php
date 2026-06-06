@@ -245,6 +245,7 @@ class DoctorScheduleController extends Controller
             'appointment_date' => ['required', 'date', 'after_or_equal:today'],
             'is_priority' => ['nullable', 'boolean'],
             'priority_note' => ['nullable', 'string', 'max:255'],
+            'patient_type' => ['nullable', 'string', 'in:umum,bpjs'],
         ]);
 
         $schedule = DoctorSchedule::query()->findOrFail($validated['doctor_schedule_id']);
@@ -318,6 +319,7 @@ class DoctorScheduleController extends Controller
                 'is_priority' => (bool) ($validated['is_priority'] ?? false),
                 'priority_note' => $validated['priority_note'] ?? null,
                 'registration_channel' => 'online',
+                'patient_type' => $validated['patient_type'] ?? 'umum',
                 'qr_token' => Str::upper(Str::random(40)),
                 'qr_issued_at' => now(),
                 'status' => 'registered',
@@ -418,12 +420,13 @@ class DoctorScheduleController extends Controller
             'message' => 'Antrean aktif berhasil diambil.',
             'data' => [
                 'id' => $activeQueue->id,
+                'patient_type' => $activeQueue->patient_type ?? 'umum',
                 'status' => $activeQueue->status,
                 'appointment_date' => optional($activeQueue->appointment_date)->toDateString(),
                 'queue_estimate' => $queueNumber,
-                'queue_number' => $queueNumber > 0 ? 'A-'.str_pad((string) $queueNumber, 3, '0', STR_PAD_LEFT) : null,
+                'queue_number' => $queueNumber > 0 ? ($activeQueue->patient_type === 'bpjs' ? 'B' : 'A').'-'.str_pad((string) $queueNumber, 3, '0', STR_PAD_LEFT) : null,
                 'current_number' => $currentNumber,
-                'current_queue_number' => $currentNumber > 0 ? 'A-'.str_pad((string) $currentNumber, 3, '0', STR_PAD_LEFT) : null,
+                'current_queue_number' => $currentNumber > 0 ? ($activeQueue->patient_type === 'bpjs' ? 'B' : 'A').'-'.str_pad((string) $currentNumber, 3, '0', STR_PAD_LEFT) : null,
                 'doctor_schedule_id' => $activeQueue->doctor_schedule_id,
                 'doctor_name' => $doctorName,
                 'poli_name' => $poliName,

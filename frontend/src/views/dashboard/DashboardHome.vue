@@ -201,11 +201,16 @@ const fetchDashboard = async () => {
 
   try {
     const historyResult = await api.get('/api/patient/visits/history')
-    if (historyResult?.data) {
-      visitHistory.value = historyResult.data.slice(0, 5)
-      totalVisits.value = historyResult.data.length || 0
-      activePrescriptions.value = historyResult.data.reduce((sum, v) => sum + (v.medical_record?.prescriptions?.length || 0), 0)
-    }
+    const raw = historyResult?.data || []
+    visitHistory.value = raw.slice(0, 5).map(v => ({
+      id: v.id,
+      poli_name: v.doctor_schedule?.poli?.name || v.doctorSchedule?.poli?.name || '-',
+      date: v.appointment_date || '-',
+      visit_date: v.appointment_date || '-',
+      poli: v.doctor_schedule?.poli?.name || v.doctorSchedule?.poli?.name || '-',
+    }))
+    totalVisits.value = raw.length || 0
+    activePrescriptions.value = raw.reduce((sum, v) => sum + ((v.medical_record?.prescriptions || v.medicalRecord?.prescriptions || []).length), 0)
   } catch (_) {}
 }
 

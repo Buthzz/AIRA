@@ -524,12 +524,14 @@ const submitBooking = async () => {
       return;
     }
 
+    const patientType = booking.value.payment === 'BPJS' ? 'bpjs' : 'umum'
     const result = await fetchJson(`${API_BASE_URL}/api/patient/doctor-schedules/choose`, {
       method: 'POST',
       body: JSON.stringify({
         doctor_schedule_id: Number(booking.value.selectedScheduleId),
         appointment_date: booking.value.appointmentDate,
         patient_id: patientId,
+        patient_type: patientType,
       }),
     });
 
@@ -555,7 +557,8 @@ const selectedScheduleLabel = computed(() => {
 const queueNumberDisplay = computed(() => {
   const estimate = Number(bookingResult.value?.queue_estimate || 0);
   if (!estimate) return '-';
-  return `A-${String(estimate).padStart(2, '0')}`;
+  const prefix = bookingResult.value?.patient_type === 'bpjs' ? 'B' : 'A';
+  return `${prefix}-${String(estimate).padStart(2, '0')}`;
 });
 
 const estimatedTimeDisplay = computed(() => {

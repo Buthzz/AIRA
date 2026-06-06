@@ -11,6 +11,13 @@
     </div>
 
     <div class="flex items-center gap-4 sm:gap-6">
+      <router-link to="/live-monitor" class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-action bg-action/10 hover:bg-action/20 rounded-lg transition-colors">
+        <span class="relative flex h-2 w-2">
+          <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-action opacity-75"></span>
+          <span class="relative inline-flex rounded-full h-2 w-2 bg-action"></span>
+        </span>
+        Live Monitor
+      </router-link>
       <button @click="showNotifications" class="relative p-2 text-gray-text hover:text-action transition-colors rounded-full hover:bg-gray-50">
         <Bell class="w-5 h-5" />
       </button>

@@ -312,7 +312,7 @@ const editStaff = (s) => { editingStaff.value = s; form.value = { name: s.name, 
 const fetchStaff = async () => {
   loading.value = true
   try {
-    const result = await api.get('/nurse/staff')
+    const result = await api.get('/api/nurse/staff')
     staff.value = result?.data || []
   } catch {
     showToast('Gagal memuat data perawat.', 'error')
@@ -333,9 +333,9 @@ const saveStaff = async () => {
       shift: form.value.shift 
     }
     if (editingStaff.value) {
-      await api.put(`/nurse/staff/${editingStaff.value.id}`, payload)
+      await api.put(`/api/nurse/staff/${editingStaff.value.id}`, payload)
     } else {
-      await api.post('/nurse/staff', payload)
+      await api.post('/api/nurse/staff', payload)
     }
     await fetchStaff()
     closeModal()
@@ -348,7 +348,7 @@ const saveStaff = async () => {
 const deleteStaff = async (id) => {
   if (!confirm('Hapus perawat ini? Data yang sudah dihapus tidak bisa dikembalikan.')) return
   try {
-    await api.delete(`/nurse/staff/${id}`)
+    await api.delete(`/api/nurse/staff/${id}`)
     await fetchStaff()
     openMenuId.value = null
     showToast('Perawat berhasil dihapus.')

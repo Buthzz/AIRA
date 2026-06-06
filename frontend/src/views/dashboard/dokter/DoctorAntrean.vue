@@ -9,7 +9,7 @@
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
       <div>
         <h1 class="text-2xl font-bold text-dark">Antrean Pasien</h1>
-        <p class="text-sm text-gray-text mt-1">Daftar pasien hari ini: 12 Oktober 2023</p>
+        <p class="text-sm text-gray-text mt-1">Daftar pasien hari ini: {{ todayDateStr }}</p>
       </div>
       <div class="flex gap-3">
         <div class="relative">
@@ -112,7 +112,7 @@
                   <button v-if="row.status === 'booked'" @click="callPatient(row)" class="px-4 py-1.5 bg-primary text-white rounded-lg text-xs font-semibold hover:bg-primary-dark transition-colors">Panggil</button>
                   <button v-else-if="row.status === 'called'" @click="updateStatus(row, 'in_progress')" class="px-3 py-1.5 bg-action text-white rounded-lg text-xs font-semibold hover:bg-action-hover transition-colors">Proses</button>
                   <button v-else-if="row.status === 'in_progress'" @click="updateStatus(row, 'done')" class="px-3 py-1.5 bg-green-600 text-white rounded-lg text-xs font-semibold hover:bg-green-700 transition-colors">Selesai</button>
-                  <button v-else-if="row.status === 'done'" class="p-1.5 rounded-lg hover:bg-gray-100 transition-colors"><Eye class="w-4 h-4 text-gray-text" /></button>
+                  <button v-else-if="row.status === 'done'" @click="openDetailModal(row)" class="p-1.5 rounded-lg hover:bg-gray-100 transition-colors" title="Lihat Diagnosa"><Eye class="w-4 h-4 text-gray-text" /></button>
                 </div>
               </td>
             </tr>
@@ -131,11 +131,80 @@
       </div>
     </div>
   </div>
+
+  <!-- Detail Diagnosa Modal -->
+  <Teleport to="body">
+    <div v-if="showDetailModal" class="fixed inset-0 bg-dark/40 z-50 flex items-center justify-center p-4" @click.self="showDetailModal = false">
+      <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl animate-fade-in-up overflow-hidden max-h-screen overflow-y-auto">
+        <div class="flex items-center justify-between p-6 border-b border-light-border sticky top-0 bg-white">
+          <h3 class="text-lg font-bold text-dark">Detail Diagnosa Pasien</h3>
+          <button @click="showDetailModal = false" class="p-1.5 rounded-lg hover:bg-gray-100 transition-colors"><X class="w-5 h-5 text-gray-text" /></button>
+        </div>
+        <div v-if="detailData" class="p-6 space-y-6">
+          <div class="flex items-center gap-4 pb-4 border-b border-light-border">
+            <div class="w-14 h-14 rounded-full bg-primary/10 flex items-center justify-center font-bold text-lg text-primary">{{ detailData.patient?.name?.charAt(0) || '-' }}</div>
+            <div>
+              <p class="text-lg font-bold text-dark">{{ detailData.patient?.name || '-' }}</p>
+              <p class="text-sm text-gray-text">NIK: {{ detailData.patient?.nik || '-' }} • Usia: {{ detailData.patient?.age ?? (detailData.patient?.date_of_birth ? new Date().getFullYear() - new Date(detailData.patient.date_of_birth).getFullYear() : '-') }} thn</p>
+            </div>
+          </div>
+          <div v-if="detailData.screening">
+            <h4 class="text-sm font-bold text-dark mb-3">Data Skrining</h4>
+            <div class="grid grid-cols-3 gap-3">
+              <div class="bg-mint rounded-xl p-3 text-center">
+                <p class="text-[10px] text-gray-text font-semibold">Tekanan Darah</p>
+                <p class="text-sm font-bold text-dark">{{ detailData.screening.blood_pressure || '-' }} mmHg</p>
+              </div>
+              <div class="bg-mint rounded-xl p-3 text-center">
+                <p class="text-[10px] text-gray-text font-semibold">Suhu</p>
+                <p class="text-sm font-bold text-dark">{{ detailData.screening.temperature_c || '-' }} °C</p>
+              </div>
+              <div class="bg-mint rounded-xl p-3 text-center">
+                <p class="text-[10px] text-gray-text font-semibold">SpO2</p>
+                <p class="text-sm font-bold text-dark">{{ detailData.screening.oxygen_saturation || '-' }} %</p>
+              </div>
+              <div class="bg-mint rounded-xl p-3 text-center">
+                <p class="text-[10px] text-gray-text font-semibold">TB</p>
+                <p class="text-sm font-bold text-dark">{{ detailData.screening.height_cm || '-' }} cm</p>
+              </div>
+              <div class="bg-mint rounded-xl p-3 text-center">
+                <p class="text-[10px] text-gray-text font-semibold">BB</p>
+                <p class="text-sm font-bold text-dark">{{ detailData.screening.weight_kg || '-' }} kg</p>
+              </div>
+            </div>
+            <p v-if="detailData.screening.chief_complaint" class="mt-2 text-sm"><span class="font-semibold">Keluhan:</span> {{ detailData.screening.chief_complaint }}</p>
+          </div>
+          <div v-if="detailData.medical_record">
+            <h4 class="text-sm font-bold text-dark mb-3">Rekam Medis (SOAP)</h4>
+            <div class="space-y-3">
+              <div>
+                <p class="text-xs font-semibold text-gray-text uppercase">Subjective</p>
+                <p class="text-sm text-dark bg-gray-50 rounded-lg p-3 mt-1">{{ detailData.medical_record.subjective || '-' }}</p>
+              </div>
+              <div>
+                <p class="text-xs font-semibold text-gray-text uppercase">Objective</p>
+                <p class="text-sm text-dark bg-gray-50 rounded-lg p-3 mt-1">{{ detailData.medical_record.objective || '-' }}</p>
+              </div>
+              <div>
+                <p class="text-xs font-semibold text-gray-text uppercase">Assessment</p>
+                <p class="text-sm text-dark bg-gray-50 rounded-lg p-3 mt-1">{{ detailData.medical_record.assessment || '-' }}</p>
+              </div>
+              <div>
+                <p class="text-xs font-semibold text-gray-text uppercase">Plan</p>
+                <p class="text-sm text-dark bg-gray-50 rounded-lg p-3 mt-1">{{ detailData.medical_record.plan || '-' }}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div v-else class="p-6 text-center text-gray-text">Memuat data...</div>
+      </div>
+    </div>
+  </Teleport>
 </template>
 
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue'
-import { Search, Plus, UsersRound, Hourglass, Stethoscope, CircleCheck, Eye, MoreVertical, ChevronLeft, ChevronRight } from 'lucide-vue-next'
+import { Search, Plus, UsersRound, Hourglass, Stethoscope, CircleCheck, Eye, MoreVertical, ChevronLeft, ChevronRight, X } from 'lucide-vue-next'
 import { api } from '../../../utils/api'
 
 const searchQuery = ref('')
@@ -146,6 +215,8 @@ const loading = ref(false)
 const filters = ['Semua', 'registered', 'booked', 'called', 'in_progress', 'done']
 
 const queueData = ref([])
+
+const todayDateStr = new Date().toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })
 
 const statusLabels = {
   registered: 'Menunggu',
@@ -177,15 +248,15 @@ const fetchQueue = async () => {
     const data = result?.data || result?.queues || []
     queueData.value = data.map((q, i) => ({
       id: q.id,
-      no: q.queue_number || `A${String(i + 1).padStart(2, '0')}`,
+      no: q.queue_number || (q.patient_type === 'bpjs' ? 'B' : 'A') + String(i + 1).padStart(2, '0'),
       name: q.patient?.name || q.name || '-',
       rm: q.patient?.nik || q.nik || '-',
       initials: (q.patient?.name || q.name || '--').charAt(0).toUpperCase(),
       avatarColor: 'bg-primary',
-      gender: q.patient?.gender || q.gender || '-',
-      age: q.patient?.age || q.age || '-',
-      jenis: q.jenis || q.patient?.jenis || 'Umum',
-      time: q.start_time ? q.start_time.slice(0, 5) : '-',
+      gender: q.patient?.gender || '-',
+      age: q.patient?.age !== null && q.patient?.age !== undefined ? String(q.patient.age) : '-',
+      jenis: q.patient_type === 'bpjs' ? 'BPJS' : 'Umum',
+      time: q.start_time ? q.start_time.slice(0, 5) : (q.doctor_schedule?.start_time ? q.doctor_schedule.start_time.slice(0, 5) : '-'),
       status: q.status || 'registered',
       scheduleId: q.doctor_schedule?.id,
     }))
@@ -225,6 +296,21 @@ const updateStatus = async (row, status) => {
     await fetchQueue()
   } catch (e) {
     alert('Gagal: ' + e.message)
+  }
+}
+
+const showDetailModal = ref(false)
+const detailData = ref(null)
+
+const openDetailModal = async (row) => {
+  showDetailModal.value = true
+  detailData.value = null
+  try {
+    const result = await api.get(`/api/doctor/queues/${row.id}/detail`)
+    detailData.value = result?.data || result
+  } catch (e) {
+    alert('Gagal memuat detail: ' + e.message)
+    showDetailModal.value = false
   }
 }
 

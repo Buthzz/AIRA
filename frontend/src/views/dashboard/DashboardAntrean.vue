@@ -163,11 +163,12 @@ const activeQueue = computed(() => {
   const startTime = String(activeQueueRaw.value.start_time || '').slice(0, 5);
   const date = activeQueueRaw.value.appointment_date || '-';
 
+  const prefix = activeQueueRaw.value.patient_type === 'bpjs' ? 'B' : 'A';
   return {
     poli: activeQueueRaw.value.poli_name || '-',
     doctor: activeQueueRaw.value.doctor_name || '-',
-    myNumber: `A-${String(queueNumber).padStart(2, '0')}`,
-    currentNumber: `A-${String(currentNumber).padStart(2, '0')}`,
+    myNumber: `${prefix}-${String(queueNumber).padStart(2, '0')}`,
+    currentNumber: `${prefix}-${String(currentNumber).padStart(2, '0')}`,
     estimatedTime: startTime ? `${startTime} WIB` : '-',
     date,
   };

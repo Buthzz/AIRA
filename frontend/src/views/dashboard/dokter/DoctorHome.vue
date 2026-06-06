@@ -47,7 +47,7 @@
             <div class="w-12 h-12 rounded-full bg-primary text-white flex items-center justify-center text-lg font-bold">{{ patientInitials }}</div>
             <div>
               <h3 class="text-lg font-bold text-dark">{{ currentPatient.name }}</h3>
-              <p class="text-sm text-gray-text">{{ currentPatient.rm }} • {{ currentPatient.jenis }}</p>
+              <p class="text-sm text-gray-text">{{ currentPatient.rm }} • {{ currentPatient.jenis }} • {{ currentPatient.age ?? '-' }} thn</p>
             </div>
           </div>
           <div class="flex gap-2">
@@ -84,19 +84,19 @@
         <div class="space-y-5">
           <div>
             <h4 class="text-sm font-bold text-dark mb-2">Subjective (S)</h4>
-            <textarea v-model="soap.subjective" rows="3" placeholder="Keluhan pasien..." class="w-full px-4 py-3 text-sm border border-light-border rounded-xl focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all resize-none bg-gray-50/50"></textarea>
+            <textarea v-model="soap.subjective" @input="handleSoapInput" rows="3" placeholder="Keluhan pasien..." class="w-full px-4 py-3 text-sm border border-light-border rounded-xl focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all resize-none bg-gray-50/50"></textarea>
           </div>
           <div>
             <h4 class="text-sm font-bold text-dark mb-2">Objective (O)</h4>
-            <textarea v-model="soap.objective" rows="3" placeholder="Hasil pemeriksaan fisik..." class="w-full px-4 py-3 text-sm border border-light-border rounded-xl focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all resize-none bg-gray-50/50"></textarea>
+            <textarea v-model="soap.objective" @input="handleSoapInput" rows="3" placeholder="Hasil pemeriksaan fisik..." class="w-full px-4 py-3 text-sm border border-light-border rounded-xl focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all resize-none bg-gray-50/50"></textarea>
           </div>
           <div>
             <h4 class="text-sm font-bold text-dark mb-2">Assessment (A)</h4>
-            <textarea v-model="soap.assessment" rows="3" placeholder="Diagnosis..." class="w-full px-4 py-3 text-sm border border-light-border rounded-xl focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all resize-none bg-gray-50/50"></textarea>
+            <textarea v-model="soap.assessment" @input="handleSoapInput" rows="3" placeholder="Diagnosis..." class="w-full px-4 py-3 text-sm border border-light-border rounded-xl focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all resize-none bg-gray-50/50"></textarea>
           </div>
           <div>
             <h4 class="text-sm font-bold text-dark mb-2">Plan (P)</h4>
-            <textarea v-model="soap.plan" rows="3" placeholder="Terapi dan tindakan..." class="w-full px-4 py-3 text-sm border border-light-border rounded-xl focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all resize-none bg-gray-50/50"></textarea>
+            <textarea v-model="soap.plan" @input="handleSoapInput" rows="3" placeholder="Terapi dan tindakan..." class="w-full px-4 py-3 text-sm border border-light-border rounded-xl focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all resize-none bg-gray-50/50"></textarea>
           </div>
         </div>
       </div>
@@ -119,7 +119,7 @@
                 <span class="text-sm font-bold text-primary w-6">{{ String(i + 1).padStart(2, '0') }}</span>
                 <div>
                   <p class="text-sm font-semibold text-dark">{{ q.name }}</p>
-                  <p class="text-xs text-gray-text">{{ q.type || q.jenis }} • {{ q.kunjungan || q.poli }}</p>
+                  <p class="text-xs text-gray-text">{{ q.type || q.jenis }} • {{ q.kunjungan || q.poli }} • {{ q.age ?? '-' }} thn</p>
                 </div>
               </div>
               <span v-if="q.status === 'in_progress' || q.status === 'called'" class="px-2.5 py-1 rounded-md text-[10px] font-bold border border-primary text-primary">Diperiksa</span>
@@ -141,8 +141,8 @@
       <div class="bg-white rounded-2xl border border-light-border shadow-sm p-5">
         <div class="flex flex-col items-center text-center">
           <div class="w-16 h-16 rounded-full bg-[#E8F5E9] flex flex-col items-center justify-center mb-3">
-            <span class="text-[10px] font-bold text-primary uppercase leading-none">OKT</span>
-            <span class="text-xl font-bold text-primary leading-tight">24</span>
+            <span class="text-[10px] font-bold text-primary uppercase leading-none">{{ currentMonth }}</span>
+            <span class="text-xl font-bold text-primary leading-tight">{{ currentDay }}</span>
           </div>
           <h4 class="text-base font-bold text-dark">Jadwal Praktek</h4>
           <p class="text-sm text-gray-text mt-1">{{ practiceSchedule }}</p>
@@ -171,6 +171,12 @@ const currentPatient = ref(null)
 const submitting = ref(false)
 const selectedQueueId = ref(null)
 const toast = ref({ show: false, message: '' })
+const isEditing = ref(false)
+
+const handleSoapInput = () => {
+  isEditing.value = true
+  setTimeout(() => { isEditing.value = false }, 5000)
+}
 
 const doctorName = computed(() => userData?.name || 'dr. Hendra')
 const doctorSpecialty = ref('-')
@@ -185,6 +191,10 @@ const greeting = computed(() => {
 const currentDateStr = computed(() => {
   return new Date().toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })
 })
+
+const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
+const currentMonth = computed(() => monthNames[new Date().getMonth()].toUpperCase())
+const currentDay = computed(() => new Date().getDate())
 
 const todaySchedule = ref('Memuat...')
 const queueCount = computed(() => queueList.value.length)
@@ -201,7 +211,7 @@ const fetchData = async () => {
     const today = new Date().toISOString().split('T')[0]
     const [queueResult, scheduleResult] = await Promise.all([
       api.get('/api/queue', { appointment_date: today }),
-      api.get('/doctor/schedules'),
+      api.get('/api/doctor/schedules'),
     ])
     const sched = scheduleResult?.data || []
     const todaysSched = sched.find(s => s.day_of_week === new Date().getDay())
@@ -213,11 +223,12 @@ const fetchData = async () => {
     queueList.value = data.map((q, i) => ({
       id: q.id,
       name: q.patient?.name || q.name || '-',
-      type: q.jenis || q.patient?.jenis || 'Umum',
-      kunjungan: q.poli_name || q.doctor_schedule?.poli?.name || '-',
+      type: 'Umum',
+      kunjungan: q.poli_name || q.doctor_schedule?.poli_name || '-',
       status: q.status,
-      no: q.queue_number || q.queue_estimate || i + 1,
-      rm: q.patient?.rm || q.rm || '-',
+      no: q.queue_number || String(q.queue_estimate || i + 1),
+      rm: q.patient?.nik || '-',
+      age: q.patient?.age ?? '-',
       selectionId: q.id,
       scheduleId: q.doctor_schedule?.id,
       poliName: q.doctor_schedule?.poli_name,
@@ -230,19 +241,22 @@ const fetchData = async () => {
         const d = detail?.data || detail
         currentPatient.value = {
           id: d.id,
-          name: d.patient?.name || d.name || inProgress.name,
-          rm: d.patient?.rm || d.rm || inProgress.rm,
-          jenis: d.jenis || inProgress.type,
-          blood_pressure: d.screening?.blood_pressure || d.blood_pressure,
-          pulse: d.screening?.pulse || d.pulse,
-          temperature: d.screening?.temperature_c || d.temperature,
-          spo2: d.screening?.oxygen_saturation || d.spo2,
+          name: d.patient?.name || inProgress.name,
+          rm: d.patient?.nik || inProgress.rm,
+          jenis: d.patient_type === 'bpjs' ? 'BPJS' : 'Umum',
+          age: d.patient?.age ?? (d.patient?.date_of_birth ? new Date().getFullYear() - new Date(d.patient.date_of_birth).getFullYear() : '-'),
+          blood_pressure: d.screening?.blood_pressure || '-',
+          pulse: d.screening?.pulse || '-',
+          temperature: d.screening?.temperature_c ? String(d.screening.temperature_c) : '-',
+          spo2: d.screening?.oxygen_saturation ? String(d.screening.oxygen_saturation) : '-',
         }
-        soap.value = {
-          subjective: d.subjective || '',
-          objective: d.objective || '',
-          assessment: d.assessment || '',
-          plan: d.plan || '',
+        if (!isEditing.value) {
+          soap.value = {
+            subjective: d.medical_record?.subjective || '',
+            objective: d.medical_record?.objective || '',
+            assessment: d.medical_record?.assessment || '',
+            plan: d.medical_record?.plan || '',
+          }
         }
       } catch (_) {}
     }

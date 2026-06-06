@@ -238,7 +238,7 @@ const paginatedData = computed(() => {
 
 const verifyPatient = async (p) => {
   try {
-    await api.post(`/api/queue/${p.id}/status`, { status: 'called' })
+    await api.post(`/api/queue/${p.id}/status`, { status: 'booked' })
     p.verificationStatus = 'approved'
   } catch (e) {
     alert('Gagal: ' + e.message)

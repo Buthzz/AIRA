@@ -73,6 +73,11 @@ const routes = [
         path: 'edukasi/:id',
         name: 'DashboardArtikel',
         component: () => import('../views/dashboard/DashboardArtikel.vue')
+      },
+      {
+        path: 'rekam-medis',
+        name: 'DashboardRekamMedis',
+        component: () => import('../views/dashboard/DashboardRekamMedis.vue')
       }
     ]
   },
@@ -194,9 +199,12 @@ const routes = [
       }
     ]
   },
-  // Future routes
-  // { path: '/jadwal-poli', name: 'JadwalPoli', component: () => import('../views/JadwalPoliPage.vue') },
-  // { path: '/pantau-antrean', name: 'PantauAntrean', component: () => import('../views/PantauAntreanPage.vue') },
+  {
+    path: '/live-monitor',
+    name: 'LiveMonitor',
+    component: () => import('../views/LiveMonitorFullPage.vue'),
+    meta: { requiresAuth: false },
+  },
 ]
 
 const router = createRouter({

@@ -14,7 +14,7 @@
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
       <div>
         <h1 class="text-2xl font-bold text-dark">Antrean Pasien</h1>
-        <p class="text-sm text-gray-text mt-1">Daftar pasien hari ini: Senin, 12 Oktober 2023</p>
+        <p class="text-sm text-gray-text mt-1">Daftar pasien hari ini: {{ todayDateStr }}</p>
       </div>
       <div class="flex gap-3">
         <div class="relative">
@@ -120,9 +120,8 @@
                 <div class="flex items-center justify-center gap-2">
                   <button v-if="row.status === 'registered'" @click="updateStatus(row, 'booked')" class="px-3 py-1.5 bg-primary text-white rounded-lg text-xs font-semibold hover:bg-primary-dark transition-colors">Verifikasi</button>
                   <button v-else-if="row.status === 'booked'" @click="callPatient(row)" class="px-4 py-1.5 bg-primary text-white rounded-lg text-xs font-semibold hover:bg-primary-dark transition-colors">Panggil</button>
-                  <button v-else-if="row.status === 'called'" @click="updateStatus(row, 'in_progress')" class="px-3 py-1.5 bg-action text-white rounded-lg text-xs font-semibold hover:bg-action-hover transition-colors">Proses</button>
-                  <button v-else-if="row.status === 'in_progress'" @click="updateStatus(row, 'done')" class="px-3 py-1.5 bg-green-600 text-white rounded-lg text-xs font-semibold hover:bg-green-700 transition-colors">Selesai</button>
-                  <button v-else-if="row.status === 'done'" class="p-1.5 rounded-lg hover:bg-gray-100 transition-colors"><Eye class="w-4 h-4 text-gray-text" /></button>
+                  <button v-else-if="row.status === 'called'" @click="openScreeningModal(row)" class="px-3 py-1.5 bg-action text-white rounded-lg text-xs font-semibold hover:bg-action-hover transition-colors">Proses</button>
+                  <button v-else-if="row.status === 'done'" @click="openDetailModal(row)" class="p-1.5 rounded-lg hover:bg-gray-100 transition-colors" title="Lihat Diagnosa"><Eye class="w-4 h-4 text-gray-text" /></button>
                 </div>
               </td>
             </tr>
@@ -141,11 +140,131 @@
       </div>
     </div>
   </div>
+
+  <!-- Screening Modal -->
+  <Teleport to="body">
+    <div v-if="showScreeningModal" class="fixed inset-0 bg-dark/40 z-50 flex items-center justify-center p-4" @click.self="showScreeningModal = false">
+      <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg animate-fade-in-up overflow-hidden">
+        <div class="flex items-center justify-between p-6 border-b border-light-border">
+          <h3 class="text-lg font-bold text-dark">Skrining Awal Pasien</h3>
+          <button @click="showScreeningModal = false" class="p-1.5 rounded-lg hover:bg-gray-100 transition-colors"><X class="w-5 h-5 text-gray-text" /></button>
+        </div>
+        <div class="p-6 space-y-4">
+          <p class="text-sm font-semibold text-dark">Pasien: <span class="text-primary">{{ screeningPatient?.name }}</span></p>
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-medium text-dark mb-1">Tekanan Darah</label>
+              <input v-model="screeningForm.blood_pressure" type="text" placeholder="cth: 120/80" class="w-full border border-light-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-dark mb-1">Suhu Tubuh (°C)</label>
+              <input v-model="screeningForm.temperature_c" type="number" step="0.1" placeholder="36.5" class="w-full border border-light-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-dark mb-1">SpO2 (%)</label>
+              <input v-model="screeningForm.oxygen_saturation" type="number" placeholder="98" class="w-full border border-light-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-dark mb-1">Tinggi Badan (cm)</label>
+              <input v-model="screeningForm.height_cm" type="number" step="0.1" placeholder="165" class="w-full border border-light-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-dark mb-1">Berat Badan (kg)</label>
+              <input v-model="screeningForm.weight_kg" type="number" step="0.1" placeholder="65" class="w-full border border-light-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-dark mb-1">Keluhan Utama</label>
+            <textarea v-model="screeningForm.chief_complaint" rows="2" placeholder="Keluhan pasien..." class="w-full border border-light-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none resize-none"></textarea>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-dark mb-1">Catatan</label>
+            <textarea v-model="screeningForm.notes" rows="2" placeholder="Catatan tambahan..." class="w-full border border-light-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none resize-none"></textarea>
+          </div>
+        </div>
+        <div class="flex items-center justify-end gap-3 p-6 border-t border-light-border bg-gray-50/50">
+          <button @click="showScreeningModal = false" class="px-5 py-2.5 text-sm font-semibold text-gray-text hover:text-dark transition-colors rounded-xl hover:bg-gray-100">Batal</button>
+          <button @click="submitScreening" :disabled="screeningLoading" class="px-5 py-2.5 bg-primary text-white rounded-xl text-sm font-semibold hover:bg-primary-dark transition-colors disabled:opacity-50">
+            {{ screeningLoading ? 'Menyimpan...' : 'Simpan & Proses' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  </Teleport>
+
+  <!-- Detail Diagnosa Modal -->
+  <Teleport to="body">
+    <div v-if="showDetailModal" class="fixed inset-0 bg-dark/40 z-50 flex items-center justify-center p-4" @click.self="showDetailModal = false">
+      <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl animate-fade-in-up overflow-hidden max-h-screen overflow-y-auto">
+        <div class="flex items-center justify-between p-6 border-b border-light-border sticky top-0 bg-white">
+          <h3 class="text-lg font-bold text-dark">Detail Diagnosa Pasien</h3>
+          <button @click="showDetailModal = false" class="p-1.5 rounded-lg hover:bg-gray-100 transition-colors"><X class="w-5 h-5 text-gray-text" /></button>
+        </div>
+        <div v-if="detailData" class="p-6 space-y-6">
+          <div class="flex items-center gap-4 pb-4 border-b border-light-border">
+            <div class="w-14 h-14 rounded-full bg-primary/10 flex items-center justify-center font-bold text-lg text-primary">{{ detailData.patient?.name?.charAt(0) || '-' }}</div>
+            <div>
+              <p class="text-lg font-bold text-dark">{{ detailData.patient?.name || '-' }}</p>
+              <p class="text-sm text-gray-text">NIK: {{ detailData.patient?.nik || '-' }} • Usia: {{ detailData.patient?.age ?? (detailData.patient?.date_of_birth ? new Date().getFullYear() - new Date(detailData.patient.date_of_birth).getFullYear() : '-') }} thn</p>
+            </div>
+          </div>
+          <div v-if="detailData.screening">
+            <h4 class="text-sm font-bold text-dark mb-3">Data Skrining</h4>
+            <div class="grid grid-cols-3 gap-3">
+              <div class="bg-mint rounded-xl p-3 text-center">
+                <p class="text-[10px] text-gray-text font-semibold">Tekanan Darah</p>
+                <p class="text-sm font-bold text-dark">{{ detailData.screening.blood_pressure || '-' }} mmHg</p>
+              </div>
+              <div class="bg-mint rounded-xl p-3 text-center">
+                <p class="text-[10px] text-gray-text font-semibold">Suhu</p>
+                <p class="text-sm font-bold text-dark">{{ detailData.screening.temperature_c || '-' }} °C</p>
+              </div>
+              <div class="bg-mint rounded-xl p-3 text-center">
+                <p class="text-[10px] text-gray-text font-semibold">SpO2</p>
+                <p class="text-sm font-bold text-dark">{{ detailData.screening.oxygen_saturation || '-' }} %</p>
+              </div>
+              <div class="bg-mint rounded-xl p-3 text-center">
+                <p class="text-[10px] text-gray-text font-semibold">TB</p>
+                <p class="text-sm font-bold text-dark">{{ detailData.screening.height_cm || '-' }} cm</p>
+              </div>
+              <div class="bg-mint rounded-xl p-3 text-center">
+                <p class="text-[10px] text-gray-text font-semibold">BB</p>
+                <p class="text-sm font-bold text-dark">{{ detailData.screening.weight_kg || '-' }} kg</p>
+              </div>
+            </div>
+            <p v-if="detailData.screening.chief_complaint" class="mt-2 text-sm"><span class="font-semibold">Keluhan:</span> {{ detailData.screening.chief_complaint }}</p>
+          </div>
+          <div v-if="detailData.medical_record">
+            <h4 class="text-sm font-bold text-dark mb-3">Rekam Medis (SOAP)</h4>
+            <div class="space-y-3">
+              <div>
+                <p class="text-xs font-semibold text-gray-text uppercase">Subjective</p>
+                <p class="text-sm text-dark bg-gray-50 rounded-lg p-3 mt-1">{{ detailData.medical_record.subjective || '-' }}</p>
+              </div>
+              <div>
+                <p class="text-xs font-semibold text-gray-text uppercase">Objective</p>
+                <p class="text-sm text-dark bg-gray-50 rounded-lg p-3 mt-1">{{ detailData.medical_record.objective || '-' }}</p>
+              </div>
+              <div>
+                <p class="text-xs font-semibold text-gray-text uppercase">Assessment</p>
+                <p class="text-sm text-dark bg-gray-50 rounded-lg p-3 mt-1">{{ detailData.medical_record.assessment || '-' }}</p>
+              </div>
+              <div>
+                <p class="text-xs font-semibold text-gray-text uppercase">Plan</p>
+                <p class="text-sm text-dark bg-gray-50 rounded-lg p-3 mt-1">{{ detailData.medical_record.plan || '-' }}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div v-else class="p-6 text-center text-gray-text">Memuat data...</div>
+      </div>
+    </div>
+  </Teleport>
 </template>
 
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue'
-import { Search, UsersRound, Hourglass, Stethoscope, CircleCheck, Eye, ChevronLeft, ChevronRight } from 'lucide-vue-next'
+import { Search, UsersRound, Hourglass, Stethoscope, CircleCheck, Eye, ChevronLeft, ChevronRight, X } from 'lucide-vue-next'
 import { api } from '../../../utils/api'
 
 const searchQuery = ref('')
@@ -167,6 +286,10 @@ const statusLabels = {
 
 const queueData = ref([])
 
+const todayDateStr = computed(() => {
+  return new Date().toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })
+})
+
 const waitingCount = computed(() => queueData.value.filter(q => q.status === 'registered' || q.status === 'booked').length)
 const inProgressCount = computed(() => queueData.value.filter(q => q.status === 'in_progress' || q.status === 'called').length)
 const doneCount = computed(() => queueData.value.filter(q => q.status === 'done').length)
@@ -178,16 +301,16 @@ const fetchQueue = async () => {
     const data = result?.data || result?.queues || []
     queueData.value = data.map((q, i) => ({
       id: q.id,
-      no: q.queue_number || `A-${String(i + 1).padStart(2, '0')}`,
+      no: q.queue_number || (q.patient_type === 'bpjs' ? 'B' : 'A') + '-' + String(i + 1).padStart(2, '0'),
       name: q.patient?.name || q.name || '-',
       rm: q.patient?.nik || q.nik || '-',
       initials: (q.patient?.name || q.name || '--').split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase(),
       avatarColor: 'bg-primary',
-      gender: q.patient?.gender || q.gender || '-',
-      age: q.patient?.age || q.age || '-',
-      poli: q.poli_name || q.doctor_schedule?.poli?.name || '-',
-      jenis: q.jenis || q.patient?.jenis || 'Umum',
-      time: q.start_time ? q.start_time.slice(0, 5) : '-',
+      gender: q.patient?.gender || '-',
+      age: q.patient?.age !== null && q.patient?.age !== undefined ? String(q.patient.age) : '-',
+      poli: q.poli_name || q.doctor_schedule?.poli_name || '-',
+      jenis: q.patient_type === 'bpjs' ? 'BPJS' : 'Umum',
+      time: q.start_time ? q.start_time.slice(0, 5) : (q.doctor_schedule?.start_time ? q.doctor_schedule.start_time.slice(0, 5) : '-'),
       status: q.status || 'registered',
       scheduleId: q.doctor_schedule?.id,
     }))
@@ -229,6 +352,54 @@ const updateStatus = async (row, status) => {
     await fetchQueue()
   } catch (e) {
     alert('Gagal: ' + e.message)
+  }
+}
+
+const showScreeningModal = ref(false)
+const screeningLoading = ref(false)
+const screeningPatient = ref(null)
+const screeningForm = ref({ blood_pressure: '', temperature_c: '', oxygen_saturation: '', height_cm: '', weight_kg: '', chief_complaint: '', notes: '' })
+
+const openScreeningModal = (row) => {
+  screeningPatient.value = row
+  screeningForm.value = { blood_pressure: '', temperature_c: '', oxygen_saturation: '', height_cm: '', weight_kg: '', chief_complaint: '', notes: '' }
+  showScreeningModal.value = true
+}
+
+const submitScreening = async () => {
+  if (!screeningPatient.value) return
+  screeningLoading.value = true
+  try {
+    await api.post(`/api/nurse/queues/${screeningPatient.value.id}/screening`, {
+      blood_pressure: screeningForm.value.blood_pressure || null,
+      temperature_c: screeningForm.value.temperature_c || null,
+      oxygen_saturation: screeningForm.value.oxygen_saturation || null,
+      height_cm: screeningForm.value.height_cm || null,
+      weight_kg: screeningForm.value.weight_kg || null,
+      chief_complaint: screeningForm.value.chief_complaint || null,
+      notes: screeningForm.value.notes || null,
+    })
+    showScreeningModal.value = false
+    await fetchQueue()
+  } catch (e) {
+    alert('Gagal: ' + e.message)
+  } finally {
+    screeningLoading.value = false
+  }
+}
+
+const showDetailModal = ref(false)
+const detailData = ref(null)
+
+const openDetailModal = async (row) => {
+  showDetailModal.value = true
+  detailData.value = null
+  try {
+    const result = await api.get(`/api/doctor/queues/${row.id}/detail`)
+    detailData.value = result?.data || result
+  } catch (e) {
+    alert('Gagal memuat detail: ' + e.message)
+    showDetailModal.value = false
   }
 }
 

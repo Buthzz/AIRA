@@ -24,6 +24,12 @@ class AdminReportController extends Controller
 
         $totalVisits = (clone $baseQuery)->where('status', 'done')->count();
 
+        $avgWaitTime = (clone $baseQuery)
+            ->whereNotNull('called_at')
+            ->whereNotNull('started_at')
+            ->get()
+            ->avg(fn ($r) => Carbon::parse($r->started_at)->diffInMinutes(Carbon::parse($r->called_at)));
+
         $busiestPoli = (clone $baseQuery)
             ->selectRaw('doctor_schedules.poli_id, polis.name as poli_name, COUNT(*) as total')
             ->join('doctor_schedules', 'doctor_schedules.id', '=', 'patient_schedule_selections.doctor_schedule_id')
@@ -44,6 +50,7 @@ class AdminReportController extends Controller
             'data' => [
                 'period' => ['from' => $from, 'to' => $to],
                 'total_visits' => $totalVisits,
+                'avg_wait_time' => round($avgWaitTime ?: 0),
                 'busiest_poli' => $busiestPoli,
                 'daily_trend' => $dailyTrend,
             ],
@@ -55,7 +62,7 @@ class AdminReportController extends Controller
         $validated = $request->validate([
             'month' => ['nullable', 'integer', 'between:1,12'],
             'year' => ['nullable', 'integer', 'between:2000,2100'],
-            'format' => ['nullable', 'string', 'in:csv,excel,pdf'],
+            'format' => ['nullable', 'string', 'in:csv,excel,pdf,json'],
         ]);
 
         $month = (int) ($validated['month'] ?? now()->month);
@@ -73,6 +80,28 @@ class AdminReportController extends Controller
             ->orderBy('doctor_schedule_id')
             ->orderBy('queue_estimate')
             ->get();
+
+        if ($format === 'json') {
+            $grouped = $rows->groupBy(function ($row) {
+                return optional($row->appointment_date)->toDateString().'|'.$row->doctorSchedule?->poli?->name;
+            })->map(function ($group, $key) {
+                [$date, $poli] = explode('|', $key);
+                $avgWait = $group->filter(fn ($r) => $r->called_at && $r->started_at)
+                    ->avg(fn ($r) => Carbon::parse($r->started_at)->diffInMinutes(Carbon::parse($r->called_at)));
+                return [
+                    'date' => $date,
+                    'poli' => $poli,
+                    'total_patients' => $group->count(),
+                    'avg_wait' => round($avgWait ?: 0),
+                    'status' => $avgWait <= 20 ? 'Optimal' : 'Lambat',
+                ];
+            })->values();
+
+            return response()->json([
+                'message' => 'Data laporan harian berhasil diambil.',
+                'data' => $grouped,
+            ]);
+        }
 
         return match ($format) {
             'pdf' => $this->exportPdf($rows, $periodLabel, $baseFilename),
@@ -124,8 +153,9 @@ class AdminReportController extends Controller
 
     private function rowToArray(PatientScheduleSelection $row): array
     {
+        $prefix = $row->patient_type === 'bpjs' ? 'B' : 'A';
         $queueNumber = $row->queue_estimate
-            ? 'A-'.str_pad((string) $row->queue_estimate, 3, '0', STR_PAD_LEFT)
+            ? $prefix.'-'.str_pad((string) $row->queue_estimate, 3, '0', STR_PAD_LEFT)
             : '-';
 
         return [

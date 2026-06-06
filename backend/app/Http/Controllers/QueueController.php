@@ -31,13 +31,16 @@ class QueueController extends Controller
         $appointmentDate = Carbon::parse($validated['appointment_date'] ?? now()->toDateString())->toDateString();
         $search = $validated['search'] ?? null;
 
+        $user = $request->user();
+
         $rows = PatientScheduleSelection::query()
             ->with([
-                'patient:id,name,gender,date_of_birth',
+                'patient:id,name,nik,gender,date_of_birth',
                 'doctorSchedule.doctor:id,name',
                 'doctorSchedule.poli:id,name,code',
             ])
             ->whereDate('appointment_date', $appointmentDate)
+            ->when($user && $user->role === 'dokter', fn ($q) => $q->whereHas('doctorSchedule', fn ($sq) => $sq->where('doctor_id', $user->id)))
             ->when(isset($validated['doctor_schedule_id']), fn ($q) => $q->where('doctor_schedule_id', $validated['doctor_schedule_id']))
             ->when(isset($validated['poli_id']), fn ($q) => $q->whereHas('doctorSchedule', fn ($sq) => $sq->where('poli_id', $validated['poli_id'])))
             ->when(isset($validated['status']), fn ($q) => $q->where('status', $validated['status']))
@@ -138,6 +141,8 @@ class QueueController extends Controller
             'appointment_date' => ['required', 'date', 'after_or_equal:today'],
             'is_priority' => ['nullable', 'boolean'],
             'priority_note' => ['nullable', 'string', 'max:255'],
+            'patient_type' => ['nullable', 'string', 'in:umum,bpjs'],
+            'date_of_birth' => ['nullable', 'date'],
         ]);
 
         if (! isset($validated['doctor_schedule_id']) && ! isset($validated['poli_id'])) {
@@ -166,7 +171,7 @@ class QueueController extends Controller
 
         $this->ensureSessionIsOpen((int) $schedule->poli_id, $appointmentDate);
 
-        $patient = $this->findOrCreatePatientFromWalkIn($validated['nik'], $validated['name'] ?? null);
+        $patient = $this->findOrCreatePatientFromWalkIn($validated['nik'], $validated['name'] ?? null, $validated['date_of_birth'] ?? null);
 
         $selection = $this->createQueueSelection(
             schedule: $schedule,
@@ -175,6 +180,7 @@ class QueueController extends Controller
             registrationChannel: 'walkin',
             isPriority: (bool) ($validated['is_priority'] ?? false),
             priorityNote: $validated['priority_note'] ?? null,
+            patientType: $validated['patient_type'] ?? 'umum',
         );
 
         return response()->json([
@@ -332,8 +338,16 @@ class QueueController extends Controller
         ]);
     }
 
-    public function printTicket(PatientScheduleSelection $selection)
+    public function printTicket(Request $request, PatientScheduleSelection $selection)
     {
+        $user = $request->user();
+        if ($user->role === 'pasien') {
+            $patient = $user->patient;
+            if (! $patient || (int) $selection->patient_id !== (int) $patient->id) {
+                return response()->json(['message' => 'Akses ditolak. Anda hanya dapat mengunduh tiket Anda sendiri.'], 403);
+            }
+        }
+
         $selection->load(['patient:id,name,nik', 'doctorSchedule.doctor:id,name', 'doctorSchedule.poli:id,name']);
 
         return response()->json([
@@ -345,7 +359,7 @@ class QueueController extends Controller
                 'doctor_name' => $selection->doctorSchedule?->doctor?->name,
                 'poli_name' => $selection->doctorSchedule?->poli?->name,
                 'appointment_date' => optional($selection->appointment_date)->toDateString(),
-                'queue_number' => $selection->queue_estimate ? 'A-'.str_pad((string) $selection->queue_estimate, 3, '0', STR_PAD_LEFT) : null,
+                'queue_number' => $selection->queue_estimate ? ($selection->patient_type === 'bpjs' ? 'B' : 'A').'-'.str_pad((string) $selection->queue_estimate, 3, '0', STR_PAD_LEFT) : null,
                 'qr_token' => $selection->qr_token,
                 'status' => $selection->status,
             ],
@@ -573,8 +587,9 @@ class QueueController extends Controller
         string $registrationChannel = 'online',
         bool $isPriority = false,
         ?string $priorityNote = null,
+        string $patientType = 'umum',
     ): PatientScheduleSelection {
-        return DB::transaction(function () use ($schedule, $appointmentDate, $patientId, $registrationChannel, $isPriority, $priorityNote) {
+        return DB::transaction(function () use ($schedule, $appointmentDate, $patientId, $registrationChannel, $isPriority, $priorityNote, $patientType) {
             $existing = PatientScheduleSelection::query()
                 ->where('patient_id', $patientId)
                 ->where('doctor_schedule_id', $schedule->id)
@@ -616,6 +631,7 @@ class QueueController extends Controller
                 'is_priority' => $isPriority,
                 'priority_note' => $priorityNote,
                 'registration_channel' => $registrationChannel,
+                'patient_type' => $patientType,
                 'qr_token' => Str::upper(Str::random(40)),
                 'qr_issued_at' => now(),
                 'status' => 'registered',
@@ -627,10 +643,13 @@ class QueueController extends Controller
         });
     }
 
-    private function findOrCreatePatientFromWalkIn(string $nik, ?string $name = null): Patient
+    private function findOrCreatePatientFromWalkIn(string $nik, ?string $name = null, ?string $dateOfBirth = null): Patient
     {
         $existing = Patient::query()->where('nik', $nik)->first();
         if ($existing) {
+            if ($dateOfBirth) {
+                $existing->update(['date_of_birth' => $dateOfBirth]);
+            }
             return $existing;
         }
 
@@ -649,6 +668,7 @@ class QueueController extends Controller
             'user_id' => $user->id,
             'nik' => $nik,
             'name' => $safeName,
+            'date_of_birth' => $dateOfBirth,
         ]);
     }
 
@@ -689,11 +709,15 @@ class QueueController extends Controller
     {
         $estimate = (int) ($row->queue_estimate ?? 0);
         $schedule = $row->doctorSchedule;
+        $patient = $row->patient;
+        $age = $patient?->date_of_birth ? \Carbon\Carbon::parse($patient->date_of_birth)->age : null;
+        $prefix = $row->patient_type === 'bpjs' ? 'B' : 'A';
 
         return [
             'id' => $row->id,
+            'patient_type' => $row->patient_type ?? 'umum',
             'queue_estimate' => $estimate,
-            'queue_number' => $estimate > 0 ? 'A-'.str_pad((string) $estimate, 3, '0', STR_PAD_LEFT) : null,
+            'queue_number' => $estimate > 0 ? $prefix.'-'.str_pad((string) $estimate, 3, '0', STR_PAD_LEFT) : null,
             'status' => $row->status,
             'is_priority' => (bool) $row->is_priority,
             'priority_note' => $row->priority_note,
@@ -705,11 +729,15 @@ class QueueController extends Controller
             'called_at' => $row->called_at,
             'started_at' => $row->started_at,
             'finished_at' => $row->finished_at,
+            'poli_name' => $schedule?->poli?->name,
+            'start_time' => $schedule?->start_time,
             'patient' => [
-                'id' => $row->patient?->id,
-                'name' => $row->patient?->name,
-                'gender' => $row->patient?->gender,
-                'date_of_birth' => $row->patient?->date_of_birth,
+                'id' => $patient?->id,
+                'name' => $patient?->name,
+                'nik' => $patient?->nik,
+                'gender' => $patient?->gender,
+                'date_of_birth' => $patient?->date_of_birth,
+                'age' => $age,
             ],
             'doctor_schedule' => [
                 'id' => $schedule?->id,

@@ -16,18 +16,18 @@
         <!-- Periode Selector -->
         <div class="relative">
           <label class="block text-xs font-semibold text-gray-text mb-1">Periode</label>
-          <select v-model="selectedPeriod" class="px-4 py-2.5 text-sm border border-light-border rounded-xl bg-white text-dark font-medium focus:border-primary outline-none pr-8">
-            <option>Bulan Ini (Okt 2023)</option>
-            <option>Bulan Lalu (Sep 2023)</option>
-            <option>3 Bulan Terakhir</option>
+          <select v-model="selectedPeriod" @change="fetchReports" class="px-4 py-2.5 text-sm border border-light-border rounded-xl bg-white text-dark font-medium focus:border-primary outline-none pr-8">
+            <option value="this-month">Bulan Ini ({{ periodLabels.thisMonth }})</option>
+            <option value="last-month">Bulan Lalu ({{ periodLabels.lastMonth }})</option>
+            <option value="last-3">3 Bulan Terakhir</option>
           </select>
         </div>
         <div class="flex gap-2 self-end">
-          <button class="flex items-center gap-2 px-4 py-2.5 border border-light-border rounded-xl text-sm font-semibold text-dark hover:bg-gray-50 transition-colors">
+          <button @click="exportReport('pdf')" class="flex items-center gap-2 px-4 py-2.5 border border-light-border rounded-xl text-sm font-semibold text-dark hover:bg-gray-50 transition-colors">
             <FileText class="w-4 h-4 text-error" />
             Export PDF
           </button>
-          <button class="flex items-center gap-2 px-4 py-2.5 bg-primary text-white rounded-xl text-sm font-semibold hover:bg-primary-dark transition-colors shadow-md shadow-primary/20">
+          <button @click="exportReport('excel')" class="flex items-center gap-2 px-4 py-2.5 bg-primary text-white rounded-xl text-sm font-semibold hover:bg-primary-dark transition-colors shadow-md shadow-primary/20">
             <Sheet class="w-4 h-4" />
             Export Excel
           </button>
@@ -98,7 +98,7 @@
               <div 
                 class="w-full rounded-t-md transition-all hover:opacity-80 cursor-pointer"
                 :class="i === visitChart.length - 1 ? 'bg-primary' : 'bg-action/40'"
-                :style="{ height: Math.max(8, bar.value / 5000 * 160) + 'px' }"
+                :style="{ height: Math.max(8, bar.value / Math.max(...visitChart.map(b => b.value), 1) * 160) + 'px' }"
               ></div>
             </div>
             <span class="text-[10px] text-gray-text font-medium">{{ bar.label }}</span>
@@ -203,7 +203,8 @@ import {
 } from 'lucide-vue-next'
 import { api } from '../../../utils/api'
 
-const selectedPeriod = ref('Bulan Ini (Okt 2023)')
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'
+const selectedPeriod = ref('this-month')
 const searchQuery = ref('')
 const currentPage = ref(1)
 const loading = ref(false)
@@ -212,6 +213,39 @@ const perPage = 4
 const visitChart = ref([])
 const poliDistribution = ref([])
 const reports = ref([])
+
+const now = new Date()
+const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
+
+const getDateRange = (period) => {
+  const today = new Date()
+  let from, to
+  switch (period) {
+    case 'last-month':
+      from = new Date(today.getFullYear(), today.getMonth() - 1, 1)
+      to = new Date(today.getFullYear(), today.getMonth(), 0)
+      break
+    case 'last-3':
+      from = new Date(today.getFullYear(), today.getMonth() - 3, 1)
+      to = new Date(today.getFullYear(), today.getMonth() + 1, 0)
+      break
+    default:
+      from = new Date(today.getFullYear(), today.getMonth(), 1)
+      to = new Date(today.getFullYear(), today.getMonth() + 1, 0)
+  }
+  return {
+    from: from.toISOString().split('T')[0],
+    to: to.toISOString().split('T')[0],
+  }
+}
+
+const periodLabels = computed(() => {
+  const today = new Date()
+  const thisMonth = `${monthNames[today.getMonth()]} ${today.getFullYear()}`
+  const last = new Date(today.getFullYear(), today.getMonth() - 1, 1)
+  const lastMonth = `${monthNames[last.getMonth()]} ${last.getFullYear()}`
+  return { thisMonth, lastMonth }
+})
 
 const summary = ref({
   totalVisits: 0,
@@ -222,27 +256,47 @@ const summary = ref({
 
 const fetchReports = async () => {
   loading.value = true
+  const { from, to } = getDateRange(selectedPeriod.value)
   try {
-    const result = await api.get('/api/admin/stats/global')
+    const result = await api.get('/api/admin/stats/global', { from_date: from, to_date: to })
     const data = result?.data || result
     if (data) {
+      const busiest = Array.isArray(data.busiest_poli) && data.busiest_poli.length > 0
+        ? data.busiest_poli[0]
+        : null
       summary.value = {
-        totalVisits: data.total_visits || data.totalVisits || 0,
+        totalVisits: data.total_visits || 0,
         avgWaitTime: data.avg_wait_time || data.avgWaitTime || 0,
-        busiestPoli: data.busiest_poli || data.busiestPoli || '-',
-        busiestPoliVisits: data.busiest_poli_visits || data.busiestPoliVisits || 0,
+        busiestPoli: busiest?.poli_name || '-',
+        busiestPoliVisits: busiest?.total || 0,
       }
-      if (data.visit_chart) visitChart.value = data.visit_chart
-      if (data.poli_distribution) poliDistribution.value = data.poli_distribution
+
+      if (Array.isArray(data.daily_trend)) {
+        visitChart.value = data.daily_trend.map(d => ({
+          label: d.appointment_date ? d.appointment_date.slice(5) : '-',
+          value: d.total || 0,
+        }))
+      }
+
+      if (Array.isArray(data.busiest_poli)) {
+        const colors = ['bg-primary', 'bg-action', 'bg-amber-500', 'bg-blue-500', 'bg-purple-500']
+        const maxTotal = Math.max(...data.busiest_poli.map(p => p.total), 1)
+        poliDistribution.value = data.busiest_poli.map((p, i) => ({
+          name: p.poli_name || '-',
+          percentage: Math.round((p.total / maxTotal) * 100),
+          color: colors[i % colors.length],
+          total: p.total,
+        }))
+      }
     }
-    const reportResult = await api.get('/api/admin/reports/export-monthly', { format: 'json' })
+    const reportResult = await api.get('/api/admin/reports/export-monthly', { format: 'json', month: (new Date(from)).getMonth() + 1, year: (new Date(from)).getFullYear() })
     if (reportResult?.data) {
       reports.value = reportResult.data.map((r, i) => ({
         id: i + 1,
         date: r.date || '-',
         poli: r.poli || '-',
-        totalPatients: r.total_patients || r.totalPatients || 0,
-        avgWait: r.avg_wait || r.avgWait || 0,
+        totalPatients: r.total_patients || 0,
+        avgWait: r.avg_wait || 0,
         status: r.status || 'Optimal',
       }))
     }
@@ -268,17 +322,19 @@ const paginatedReports = computed(() => {
 
 const exportReport = async (format) => {
   try {
-    const url = `/api/admin/reports/export-monthly?format=${format}`
-    const response = await fetch(`${import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'}${url}`, { credentials: 'include' })
+    const response = await fetch(`${API_BASE_URL}/api/admin/reports/export-monthly?format=${format}`, { credentials: 'include' })
     if (response.ok) {
       const blob = await response.blob()
       const a = document.createElement('a')
       a.href = URL.createObjectURL(blob)
       a.download = `laporan-bulanan.${format}`
       a.click()
+    } else {
+      const err = await response.json().catch(() => ({}))
+      alert('Gagal export: ' + (err.message || 'Terjadi kesalahan'))
     }
   } catch (e) {
-    console.error('Gagal export:', e)
+    alert('Gagal export: ' + e.message)
   }
 }
 

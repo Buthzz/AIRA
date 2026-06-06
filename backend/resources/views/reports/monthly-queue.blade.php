@@ -38,7 +38,7 @@
                     <td>{{ $row->doctorSchedule?->doctor?->name }}</td>
                     <td>{{ $row->patient?->name }}</td>
                     <td>{{ $row->patient?->nik }}</td>
-                    <td>{{ $row->queue_estimate ? 'A-'.str_pad((string) $row->queue_estimate, 3, '0', STR_PAD_LEFT) : '-' }}</td>
+                    <td>{{ $row->queue_estimate ? (($row->patient_type ?? 'umum') === 'bpjs' ? 'B' : 'A').'-'.str_pad((string) $row->queue_estimate, 3, '0', STR_PAD_LEFT) : '-' }}</td>
                     <td>{{ $row->status }}</td>
                     <td>{{ $row->registration_channel }}</td>
                 </tr>

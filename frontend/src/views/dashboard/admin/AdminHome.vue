@@ -168,12 +168,12 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { 
+import {
   UsersRound, ShieldCheck, Server, UserCog, TrendingUp,
-  Settings as SettingsIcon, RefreshCw, AlertTriangle, Shield,
+  Activity as ActivityIcon, UserCheck, CalendarCheck,
   ArrowRight, Building2, FileBarChart
 } from 'lucide-vue-next'
-import { api, getUserData } from '../../../utils/api'
+import { api } from '../../../utils/api'
 
 const stats = ref({
   dailyVisits: 0,
@@ -181,34 +181,42 @@ const stats = ref({
   serverLoad: 0,
   activeStaff: 0,
 })
-
-const chartData = ref([
-  { label: 'Sen', value: 0, isHighlight: false },
-  { label: 'Sel', value: 0, isHighlight: false },
-  { label: 'Rab', value: 0, isHighlight: true },
-  { label: 'Kam', value: 0, isHighlight: false },
-  { label: 'Jum', value: 0, isHighlight: false },
-  { label: 'Sab', value: 0, isHighlight: false },
-  { label: 'Min', value: 0, isHighlight: false }
-])
-
+const chartData = ref([])
 const maxChartValue = computed(() => Math.max(...chartData.value.map(d => d.value), 1))
-
 const activityLogs = ref([])
+const summary = ref({ totalVisits: 0, avgWaitTime: 0, busiestPoli: '-' })
+
+const dayNames = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab']
 
 const fetchStats = async () => {
   try {
     const result = await api.get('/api/admin/stats/global')
     const data = result?.data || result
     if (data) {
+      const todayVal = Array.isArray(data.daily_trend) && data.daily_trend.length > 0
+        ? data.daily_trend[data.daily_trend.length - 1].total || 0
+        : 0
       stats.value = {
-        dailyVisits: data.daily_visits || data.dailyVisits || 0,
-        systemStatus: data.system_status || data.systemStatus || 'Optimal',
-        serverLoad: data.server_load || data.serverLoad || 0,
-        activeStaff: data.active_staff || data.activeStaff || 0,
+        dailyVisits: todayVal || data.total_visits || 0,
+        systemStatus: 'Optimal',
+        serverLoad: 0,
+        activeStaff: 0,
       }
-      if (data.chart_data) {
-        chartData.value = data.chart_data
+      summary.value = {
+        totalVisits: data.total_visits || 0,
+        avgWaitTime: data.avg_wait_time || 0,
+        busiestPoli: Array.isArray(data.busiest_poli) && data.busiest_poli[0]
+          ? data.busiest_poli[0].poli_name || '-'
+          : '-',
+      }
+      if (Array.isArray(data.daily_trend)) {
+        chartData.value = data.daily_trend.map(d => ({
+          label: d.appointment_date
+            ? new Date(d.appointment_date).toLocaleDateString('id-ID', { weekday: 'short' })
+            : '-',
+          value: d.total || 0,
+          isHighlight: d.appointment_date === new Date().toISOString().split('T')[0],
+        }))
       }
     }
   } catch (e) {

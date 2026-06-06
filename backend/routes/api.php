@@ -69,6 +69,7 @@ Route::prefix('nurse')->middleware(['auth', 'role:perawat'])->group(function () 
 
 Route::prefix('doctor')->middleware(['auth', 'role:dokter'])->group(function () {
     Route::get('/patients', [ExaminationController::class, 'doctorPatients']);
+    Route::get('/patients/{patient}/history', [ExaminationController::class, 'doctorPatientHistory']);
     Route::get('/queues/{selection}/detail', [ExaminationController::class, 'doctorQueueDetail']);
     Route::post('/queues/{selection}/examination', [ExaminationController::class, 'doctorSaveExamination']);
     Route::get('/queues/daily-recap', [QueueController::class, 'doctorDailyRecap']);
@@ -91,5 +92,5 @@ Route::prefix('queue')->group(function () {
     Route::post('/validate-qr', [QueueController::class, 'validateQr'])->middleware(['auth', 'role:admin,perawat']);
     Route::post('/call-next', [QueueController::class, 'callNext'])->middleware(['auth', 'role:admin,perawat,dokter']);
     Route::post('/{selection}/status', [QueueController::class, 'updateStatus'])->middleware(['auth', 'role:admin,perawat,dokter']);
-    Route::get('/{selection}/ticket', [QueueController::class, 'printTicket'])->middleware(['auth', 'role:admin,perawat']);
+    Route::get('/{selection}/ticket', [QueueController::class, 'printTicket'])->middleware(['auth', 'role:admin,perawat,pasien']);
 });

@@ -33,7 +33,23 @@
                 class="w-full border border-light-border rounded-lg px-3 py-2 text-sm placeholder:text-gray-400 focus:border-action focus:ring-1 focus:ring-action outline-none transition-all duration-200 mb-3" />
               <label class="block mb-1 text-xs font-medium text-dark">NIK (Nomor Induk Kependudukan)</label>
               <input v-model="form.nik" type="text" placeholder="16 digit NIK" maxlength="16"
-                class="w-full border border-light-border rounded-lg px-3 py-2 text-sm placeholder:text-gray-400 focus:border-action focus:ring-1 focus:ring-action outline-none transition-all duration-200" />
+                class="w-full border border-light-border rounded-lg px-3 py-2 text-sm placeholder:text-gray-400 focus:border-action focus:ring-1 focus:ring-action outline-none transition-all duration-200 mb-3" />
+              <label class="block mb-1 text-xs font-medium text-dark">Jenis Kelamin</label>
+              <div class="flex gap-3">
+                <label class="flex items-center gap-2 px-3 py-2 border border-light-border rounded-lg cursor-pointer transition-colors" :class="form.gender === 'L' ? 'bg-primary/10 border-primary text-primary' : 'hover:bg-gray-50'">
+                  <input type="radio" v-model="form.gender" value="L" class="sr-only" />
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="8.5" cy="7" r="4"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 8V2m0 0h-6m6 0l-7 7"/></svg>
+                  <span class="text-sm font-medium">Laki-laki</span>
+                </label>
+                <label class="flex items-center gap-2 px-3 py-2 border border-light-border rounded-lg cursor-pointer transition-colors" :class="form.gender === 'P' ? 'bg-primary/10 border-primary text-primary' : 'hover:bg-gray-50'">
+                  <input type="radio" v-model="form.gender" value="P" class="sr-only" />
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="8.5" cy="7" r="4"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v12m0 0l-3-3m3 3l3-3"/></svg>
+                  <span class="text-sm font-medium">Perempuan</span>
+                </label>
+              </div>
+              <label class="block mt-3 mb-1 text-xs font-medium text-dark">Tanggal Lahir</label>
+              <input v-model="form.dateOfBirth" type="date" max="2018-01-01"
+                class="w-full border border-light-border rounded-lg px-3 py-2 text-sm focus:border-action focus:ring-1 focus:ring-action outline-none transition-all duration-200" />
             </div>
 
             <!-- Section: Kontak & Komunikasi -->
@@ -197,6 +213,8 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000
 const form = ref({
   namaLengkap: '',
   nik: '',
+  gender: '',
+  dateOfBirth: '',
   email: '',
   phone: '',
   password: '',
@@ -221,7 +239,8 @@ const handleRegister = async () => {
 
   isSubmitting.value = true
   try {
-    const { confirmPassword, ...payload } = form.value
+    const { confirmPassword, dateOfBirth, ...rest } = form.value
+    const payload = { ...rest, date_of_birth: dateOfBirth || null, confirmPassword }
     const response = await fetch(`${API_BASE_URL}/api/register`, {
       method: 'POST',
       headers: {
@@ -229,7 +248,7 @@ const handleRegister = async () => {
         Accept: 'application/json',
       },
       credentials: 'include',
-      body: JSON.stringify({ ...payload, confirmPassword }),
+      body: JSON.stringify(payload),
     })
 
     const result = await response.json()

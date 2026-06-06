@@ -20,6 +20,8 @@ class AuthController extends Controller
         $validator = Validator::make([
             'name' => $name,
             'nik' => $request->input('nik'),
+            'gender' => $request->input('gender'),
+            'date_of_birth' => $request->input('date_of_birth'),
             'email' => $request->input('email'),
             'phone' => $request->input('phone'),
             'password' => $request->input('password'),
@@ -27,6 +29,8 @@ class AuthController extends Controller
         ], [
             'name' => ['required', 'string', 'max:255'],
             'nik' => ['required', 'digits:16', 'unique:patients,nik'],
+            'gender' => ['nullable', 'in:L,P'],
+            'date_of_birth' => ['nullable', 'date'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'phone' => ['nullable', 'string', 'max:20'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
@@ -57,6 +61,8 @@ class AuthController extends Controller
                 'user_id' => $user->id,
                 'nik' => $data['nik'],
                 'name' => $data['name'],
+                'gender' => $data['gender'] ?? null,
+                'date_of_birth' => $data['date_of_birth'] ?? null,
                 'phone' => $data['phone'] ?? null,
             ]);
 

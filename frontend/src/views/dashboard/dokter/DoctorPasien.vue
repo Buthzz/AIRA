@@ -75,7 +75,7 @@
                 <span class="inline-flex px-3 py-1 rounded-full text-xs font-bold bg-gray-100 text-gray-text">{{ p.last_diagnosis }}</span>
               </td>
               <td class="px-5 py-4 text-right">
-                <button class="text-sm font-semibold text-primary hover:text-primary-dark transition-colors flex items-center gap-1 ml-auto">
+                <button @click="openHistory(p)" class="text-sm font-semibold text-primary hover:text-primary-dark transition-colors flex items-center gap-1 ml-auto">
                   Lihat Rekam Medis <ArrowRight class="w-3.5 h-3.5" />
                 </button>
               </td>
@@ -97,11 +97,92 @@
       </div>
     </div>
   </div>
+
+  <!-- Riwayat Rekam Medis Modal -->
+  <Teleport to="body">
+    <div v-if="showHistoryModal" class="fixed inset-0 bg-dark/40 z-50 flex items-center justify-center p-4" @click.self="showHistoryModal = false">
+      <div class="bg-white rounded-2xl shadow-2xl w-full max-w-3xl animate-fade-in-up overflow-hidden max-h-[90vh] flex flex-col">
+        <div class="flex items-center justify-between p-6 border-b border-light-border shrink-0">
+          <div>
+            <h3 class="text-lg font-bold text-dark">Riwayat Rekam Medis</h3>
+            <p class="text-sm text-gray-text">{{ selectedPatient?.name }} (NIK: {{ selectedPatient?.nik }})</p>
+          </div>
+          <button @click="showHistoryModal = false" class="p-1.5 rounded-lg hover:bg-gray-100 transition-colors"><X class="w-5 h-5 text-gray-text" /></button>
+        </div>
+        <div v-if="historyLoading" class="p-12 text-center">
+          <div class="w-8 h-8 border-4 border-primary/30 border-t-primary rounded-full animate-spin mx-auto"></div>
+        </div>
+        <div v-else-if="historyData.length === 0" class="p-12 text-center text-gray-text text-sm">
+          Belum ada riwayat kunjungan untuk pasien ini.
+        </div>
+        <div v-else class="overflow-y-auto p-6 space-y-4">
+          <div v-for="(visit, vi) in historyData" :key="visit.id" class="border border-light-border rounded-xl overflow-hidden">
+            <div class="bg-mint/30 px-4 py-3 flex items-center justify-between border-b border-light-border">
+              <div>
+                <span class="text-sm font-bold text-dark">Kunjungan #{{ historyData.length - vi }}</span>
+                <span class="text-xs text-gray-text ml-2">{{ visit.appointment_date }}</span>
+              </div>
+              <span class="text-xs font-semibold text-gray-text">{{ visit.doctor_schedule?.poli?.name || '-' }}</span>
+            </div>
+            <div class="p-4 space-y-3">
+              <div v-if="visit.screening">
+                <p class="text-xs font-bold text-gray-text uppercase mb-2">Skrining Awal</p>
+                <div class="grid grid-cols-5 gap-2">
+                  <div class="bg-gray-50 rounded-lg p-2 text-center">
+                    <p class="text-[10px] text-gray-text">TD</p>
+                    <p class="text-xs font-bold text-dark">{{ visit.screening.blood_pressure || '-' }}</p>
+                  </div>
+                  <div class="bg-gray-50 rounded-lg p-2 text-center">
+                    <p class="text-[10px] text-gray-text">Suhu</p>
+                    <p class="text-xs font-bold text-dark">{{ visit.screening.temperature_c || '-' }}</p>
+                  </div>
+                  <div class="bg-gray-50 rounded-lg p-2 text-center">
+                    <p class="text-[10px] text-gray-text">SpO2</p>
+                    <p class="text-xs font-bold text-dark">{{ visit.screening.oxygen_saturation || '-' }}%</p>
+                  </div>
+                  <div class="bg-gray-50 rounded-lg p-2 text-center">
+                    <p class="text-[10px] text-gray-text">TB</p>
+                    <p class="text-xs font-bold text-dark">{{ visit.screening.height_cm || '-' }} cm</p>
+                  </div>
+                  <div class="bg-gray-50 rounded-lg p-2 text-center">
+                    <p class="text-[10px] text-gray-text">BB</p>
+                    <p class="text-xs font-bold text-dark">{{ visit.screening.weight_kg || '-' }} kg</p>
+                  </div>
+                </div>
+                <p v-if="visit.screening.chief_complaint" class="mt-2 text-xs"><span class="font-semibold">Keluhan:</span> {{ visit.screening.chief_complaint }}</p>
+              </div>
+              <div v-if="visit.medical_record">
+                <p class="text-xs font-bold text-gray-text uppercase mb-2">Rekam Medis (SOAP)</p>
+                <div class="grid grid-cols-2 gap-3">
+                  <div class="bg-gray-50 rounded-lg p-3">
+                    <p class="text-[10px] font-semibold text-gray-text uppercase">Subjective</p>
+                    <p class="text-xs text-dark mt-0.5">{{ visit.medical_record.subjective || '-' }}</p>
+                  </div>
+                  <div class="bg-gray-50 rounded-lg p-3">
+                    <p class="text-[10px] font-semibold text-gray-text uppercase">Objective</p>
+                    <p class="text-xs text-dark mt-0.5">{{ visit.medical_record.objective || '-' }}</p>
+                  </div>
+                  <div class="bg-gray-50 rounded-lg p-3">
+                    <p class="text-[10px] font-semibold text-gray-text uppercase">Assessment</p>
+                    <p class="text-xs text-dark mt-0.5">{{ visit.medical_record.assessment || '-' }}</p>
+                  </div>
+                  <div class="bg-gray-50 rounded-lg p-3">
+                    <p class="text-[10px] font-semibold text-gray-text uppercase">Plan</p>
+                    <p class="text-xs text-dark mt-0.5">{{ visit.medical_record.plan || '-' }}</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </Teleport>
 </template>
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { Search, SlidersHorizontal, UsersRound, UserPlus, CalendarCheck, ArrowRight, ChevronLeft, ChevronRight } from 'lucide-vue-next'
+import { Search, SlidersHorizontal, UsersRound, UserPlus, CalendarCheck, ArrowRight, ChevronLeft, ChevronRight, X } from 'lucide-vue-next'
 import { api } from '../../../utils/api'
 
 const searchQuery = ref('')
@@ -112,6 +193,26 @@ const loading = ref(false)
 const patients = ref([])
 const totalVisits = ref(0)
 const todayVisits = ref(0)
+
+const showHistoryModal = ref(false)
+const historyLoading = ref(false)
+const historyData = ref([])
+const selectedPatient = ref(null)
+
+const openHistory = async (p) => {
+  selectedPatient.value = p
+  showHistoryModal.value = true
+  historyLoading.value = true
+  historyData.value = []
+  try {
+    const result = await api.get(`/api/doctor/patients/${p.id}/history`)
+    historyData.value = result?.data || []
+  } catch (e) {
+    console.error('Gagal muat riwayat:', e)
+  } finally {
+    historyLoading.value = false
+  }
+}
 
 const fetchPatients = async () => {
   loading.value = true
