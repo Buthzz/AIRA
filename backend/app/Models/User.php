@@ -40,4 +40,9 @@ class User extends Authenticatable
     {
         return $this->hasMany(DoctorSchedule::class, 'doctor_id');
     }
+
+    public function nurseStaff()
+    {
+        return $this->hasOne(NurseStaff::class);
+    }
 }

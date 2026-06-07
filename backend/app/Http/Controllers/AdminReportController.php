@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\PatientScheduleSelection;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AdminReportController extends Controller
@@ -128,15 +130,45 @@ class AdminReportController extends Controller
 
     private function exportExcel($rows, string $periodLabel, string $baseFilename)
     {
-        $html = view('reports.monthly-queue', [
-            'rows' => $rows,
-            'periodLabel' => $periodLabel,
-            'generatedAt' => now()->format('d/m/Y H:i'),
-        ])->render();
+        $spreadsheet = new Spreadsheet;
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Laporan Antrean');
 
-        return response($html, 200, [
-            'Content-Type' => 'application/vnd.ms-excel; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="'.$baseFilename.'.xls"',
+        $sheet->setCellValue('A1', 'Laporan Antrean Bulanan - '.$periodLabel);
+        $sheet->mergeCells('A1:H1');
+        $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(14);
+
+        $sheet->setCellValue('A2', 'Dicetak: '.now()->format('d/m/Y H:i'));
+        $sheet->mergeCells('A2:H2');
+
+        $headers = ['Tanggal', 'Poli', 'Dokter', 'Pasien', 'NIK', 'No Antrean', 'Status', 'Channel'];
+        $col = 'A';
+        foreach ($headers as $header) {
+            $sheet->setCellValue($col.'4', $header);
+            $sheet->getStyle($col.'4')->getFont()->setBold(true);
+            $sheet->getColumnDimension($col)->setAutoSize(true);
+            $col++;
+        }
+
+        $rowNum = 5;
+        foreach ($rows as $row) {
+            $data = $this->rowToArray($row);
+            $col = 'A';
+            foreach ($data as $value) {
+                $sheet->setCellValue($col.$rowNum, $value);
+                $col++;
+            }
+            $rowNum++;
+        }
+
+        $writer = new Xlsx($spreadsheet);
+        ob_start();
+        $writer->save('php://output');
+        $content = ob_get_clean();
+
+        return response($content, 200, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition' => 'attachment; filename="'.$baseFilename.'.xlsx"',
         ]);
     }
 

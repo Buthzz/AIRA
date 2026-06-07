@@ -138,18 +138,21 @@ class QueueController extends Controller
             'name' => ['nullable', 'string', 'max:255'],
             'doctor_schedule_id' => ['nullable', 'integer', 'exists:doctor_schedules,id'],
             'poli_id' => ['nullable', 'integer', 'exists:polis,id'],
-            'appointment_date' => ['required', 'date', 'after_or_equal:today'],
+            'appointment_date' => ['nullable', 'date', 'after_or_equal:today'],
             'is_priority' => ['nullable', 'boolean'],
             'priority_note' => ['nullable', 'string', 'max:255'],
-            'patient_type' => ['nullable', 'string', 'in:umum,bpjs'],
+            'patient_type' => ['nullable', 'string', 'max:20'],
             'date_of_birth' => ['nullable', 'date'],
+            'gender' => ['nullable', 'string', 'in:L,P'],
+            'phone' => ['nullable', 'string', 'max:20'],
+            'address' => ['nullable', 'string', 'max:500'],
         ]);
 
         if (! isset($validated['doctor_schedule_id']) && ! isset($validated['poli_id'])) {
             return response()->json(['message' => 'doctor_schedule_id atau poli_id wajib diisi.'], 422);
         }
 
-        $appointmentDate = Carbon::parse($validated['appointment_date'])->toDateString();
+        $appointmentDate = Carbon::parse($validated['appointment_date'] ?? now()->toDateString())->toDateString();
 
         if (isset($validated['doctor_schedule_id'])) {
             $schedule = DoctorSchedule::query()->findOrFail($validated['doctor_schedule_id']);
@@ -171,7 +174,19 @@ class QueueController extends Controller
 
         $this->ensureSessionIsOpen((int) $schedule->poli_id, $appointmentDate);
 
-        $patient = $this->findOrCreatePatientFromWalkIn($validated['nik'], $validated['name'] ?? null, $validated['date_of_birth'] ?? null);
+        $patient = $this->findOrCreatePatientFromWalkIn(
+            $validated['nik'],
+            $validated['name'] ?? null,
+            $validated['date_of_birth'] ?? null,
+            $validated['gender'] ?? null,
+            $validated['phone'] ?? null,
+            $validated['address'] ?? null,
+        );
+
+        $patientType = strtolower($validated['patient_type'] ?? 'umum');
+        if (! in_array($patientType, ['umum', 'bpjs'], true)) {
+            $patientType = 'umum';
+        }
 
         $selection = $this->createQueueSelection(
             schedule: $schedule,
@@ -180,7 +195,7 @@ class QueueController extends Controller
             registrationChannel: 'walkin',
             isPriority: (bool) ($validated['is_priority'] ?? false),
             priorityNote: $validated['priority_note'] ?? null,
-            patientType: $validated['patient_type'] ?? 'umum',
+            patientType: $patientType,
         );
 
         return response()->json([
@@ -643,12 +658,25 @@ class QueueController extends Controller
         });
     }
 
-    private function findOrCreatePatientFromWalkIn(string $nik, ?string $name = null, ?string $dateOfBirth = null): Patient
+    private function findOrCreatePatientFromWalkIn(string $nik, ?string $name = null, ?string $dateOfBirth = null, ?string $gender = null, ?string $phone = null, ?string $address = null): Patient
     {
         $existing = Patient::query()->where('nik', $nik)->first();
         if ($existing) {
+            $updateData = [];
             if ($dateOfBirth) {
-                $existing->update(['date_of_birth' => $dateOfBirth]);
+                $updateData['date_of_birth'] = $dateOfBirth;
+            }
+            if ($gender) {
+                $updateData['gender'] = $gender;
+            }
+            if ($phone) {
+                $updateData['phone'] = $phone;
+            }
+            if ($address) {
+                $updateData['address'] = $address;
+            }
+            if (! empty($updateData)) {
+                $existing->update($updateData);
             }
             return $existing;
         }
@@ -669,6 +697,9 @@ class QueueController extends Controller
             'nik' => $nik,
             'name' => $safeName,
             'date_of_birth' => $dateOfBirth,
+            'gender' => $gender,
+            'phone' => $phone,
+            'address' => $address,
         ]);
     }
 

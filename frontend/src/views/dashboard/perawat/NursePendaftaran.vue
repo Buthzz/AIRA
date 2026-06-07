@@ -254,6 +254,7 @@ const submitForm = async () => {
     return
   }
   submitting.value = true
+  const jenisMap = { 'BPJS': 'bpjs', 'Umum': 'umum', 'Asuransi': 'umum' }
   try {
     await api.post('/api/queue/walk-in/register', {
       name: form.value.name,
@@ -263,9 +264,9 @@ const submitForm = async () => {
       phone: form.value.phone || null,
       address: form.value.address || null,
       poli_id: form.value.poli,
-      jenis: form.value.jenis || 'Umum',
-      bpjs_no: form.value.bpjsNo || null,
-      keluhan: form.value.keluhan,
+      patient_type: jenisMap[form.value.jenis] || 'umum',
+      priority_note: form.value.keluhan,
+      appointment_date: new Date().toISOString().split('T')[0],
     })
     showToast(`Pasien ${form.value.name} berhasil didaftarkan!`)
     resetForm()

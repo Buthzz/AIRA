@@ -140,20 +140,6 @@
               Belum punya akun?
               <router-link to="/register" class="text-action hover:text-primary font-semibold transition-colors">Daftar sekarang</router-link>
             </p>
-            <!-- Bagian Login Cepat untuk Demo (Memudahkan Backend Integrasi) -->
-            <div class="mt-6 border-t border-light-border pt-4">
-              <p class="text-xs text-center font-semibold text-gray-text mb-3">Login Cepat (Akses Demo Role)</p>
-              <div class="grid grid-cols-2 gap-2">
-                <button @click="loginAs('pasien')" type="button" class="text-xs py-1.5 border border-primary/20 text-primary rounded hover:bg-primary/5 transition-colors">Pasien</button>
-                <button @click="loginAs('dokter')" type="button" class="text-xs py-1.5 border border-action/20 text-action rounded hover:bg-action/5 transition-colors">Dokter</button>
-                <button @click="loginAs('perawat')" type="button" class="text-xs py-1.5 border border-mint/40 text-mint-dark rounded hover:bg-mint/10 transition-colors">Perawat</button>
-                <button @click="loginAs('admin')" type="button" class="text-xs py-1.5 border border-gray-300 text-dark rounded hover:bg-gray-50 transition-colors">Super Admin</button>
-              </div>
-              <p class="text-[10px] text-gray-text text-center mt-2">
-                *Klik salah satu tombol di atas untuk masuk menggunakan akun demo (berguna untuk testing/integrasi database).
-              </p>
-            </div>
-            <!-- Akhir Bagian Login Cepat -->
 
             </div>
           </div>
@@ -166,11 +152,6 @@
 </template>
 
 <script setup>
-/* 
- * HALAMAN LOGIN
- * Saya bagi layout jadi 2 kolom: kiri gambar ilustrasi, kanan form login.
- * Udah saya kasih tombol demo buat mempermudah ngetes routing dashboard.
- */
 
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
@@ -230,24 +211,5 @@ const handleLogin = async () => {
   } finally {
     isSubmitting.value = false
   }
-}
-
-// Fungsi jalan pintas buat auto-fill login sesuai role untuk testing backend
-const loginAs = (role) => {
-  if (role === 'pasien') {
-    form.value.emailOrNik = 'pasien@demo.com'
-    form.value.password = 'passwordpasien'
-  } else if (role === 'dokter') {
-    form.value.emailOrNik = 'dokter@demo.com'
-    form.value.password = 'passworddokter'
-  } else if (role === 'perawat') {
-    form.value.emailOrNik = 'perawat@demo.com'
-    form.value.password = 'passwordperawat'
-  } else if (role === 'admin') {
-    form.value.emailOrNik = 'admin@demo.com'
-    form.value.password = 'passwordadmin'
-  }
-  // Setelah auto-fill, langsung jalankan fungsi login
-  handleLogin()
 }
 </script>
