@@ -89,7 +89,8 @@
             <MoreVertical class="w-4 h-4 text-gray-text" />
           </button>
         </div>
-        <div class="h-48 flex items-end justify-between gap-2 px-1">
+        <div v-if="visitChart.length === 0" class="h-48 flex items-center justify-center text-sm text-gray-text">Belum ada data kunjungan</div>
+        <div v-else class="h-48 flex items-end justify-between gap-2 px-1">
           <div v-for="(bar, i) in visitChart" :key="i" class="flex-1 flex flex-col items-center gap-1.5">
             <div class="relative w-full group">
               <div class="absolute -top-7 left-1/2 -translate-x-1/2 bg-dark text-white text-xs font-bold px-2 py-0.5 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap z-10">
@@ -97,7 +98,7 @@
               </div>
               <div 
                 class="w-full rounded-t-md transition-all hover:opacity-80 cursor-pointer"
-                :class="i === visitChart.length - 1 ? 'bg-primary' : 'bg-action/40'"
+                :class="chartColors[i % chartColors.length]"
                 :style="{ height: Math.max(8, bar.value / Math.max(...visitChart.map(b => b.value), 1) * 160) + 'px' }"
               ></div>
             </div>
@@ -211,6 +212,7 @@ const currentPage = ref(1)
 const loading = ref(false)
 const perPage = 4
 
+const chartColors = ['bg-primary', 'bg-action', 'bg-amber-500', 'bg-blue-500', 'bg-purple-500', 'bg-pink-500', 'bg-cyan-500']
 const visitChart = ref([])
 const poliDistribution = ref([])
 const reports = ref([])
@@ -290,17 +292,30 @@ const fetchReports = async () => {
         }))
       }
     }
-    const reportResult = await api.get('/api/admin/reports/export-monthly', { format: 'json', month: (new Date(from)).getMonth() + 1, year: (new Date(from)).getFullYear() })
-    if (reportResult?.data) {
-      reports.value = reportResult.data.map((r, i) => ({
-        id: i + 1,
-        date: r.date || '-',
-        poli: r.poli || '-',
-        totalPatients: r.total_patients || 0,
-        avgWait: r.avg_wait || 0,
-        status: r.status || 'Optimal',
-      }))
+    // Fetch reports for all months in the selected period
+    const fromDate = new Date(from)
+    const toDate = new Date(to)
+    let allReports = []
+    for (let y = fromDate.getFullYear(); y <= toDate.getFullYear(); y++) {
+      const startM = y === fromDate.getFullYear() ? fromDate.getMonth() + 1 : 1
+      const endM = y === toDate.getFullYear() ? toDate.getMonth() + 1 : 12
+      for (let m = startM; m <= endM; m++) {
+        try {
+          const r = await api.get('/api/admin/reports/export-monthly', { format: 'json', month: m, year: y })
+          if (r?.data) {
+            allReports = allReports.concat(r.data)
+          }
+        } catch (e) { /* skip */ }
+      }
     }
+    reports.value = allReports.map((r, i) => ({
+      id: i + 1,
+      date: r.date || '-',
+      poli: r.poli || '-',
+      totalPatients: r.total_patients || 0,
+      avgWait: r.avg_wait || 0,
+      status: r.status || 'Optimal',
+    }))
   } catch (e) {
     console.error('Gagal fetch laporan:', e)
   } finally {

@@ -89,7 +89,8 @@
           </select>
         </div>
         <!-- Chart Placeholder -->
-        <div class="h-64 flex items-end justify-between gap-3 px-2">
+        <div v-if="chartData.length === 0" class="h-64 flex items-center justify-center text-sm text-gray-text">Belum ada data kunjungan</div>
+        <div v-else class="h-64 flex items-end justify-between gap-3 px-2">
           <div v-for="(bar, index) in chartData" :key="index" class="flex-1 flex flex-col items-center gap-2">
             <div class="relative w-full group">
               <!-- Tooltip -->
@@ -181,6 +182,7 @@ const stats = ref({
   serverLoad: 0,
   activeStaff: 0,
 })
+const chartColors = ['bg-primary', 'bg-action', 'bg-amber-500', 'bg-blue-500', 'bg-purple-500', 'bg-pink-500', 'bg-cyan-500']
 const chartData = ref([])
 const maxChartValue = computed(() => Math.max(...chartData.value.map(d => d.value), 1))
 const activityLogs = ref([])

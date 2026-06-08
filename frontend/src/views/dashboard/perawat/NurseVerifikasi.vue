@@ -170,7 +170,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { Search, Clock, CircleCheck, XCircle, AlertTriangle, Eye, ChevronLeft, ChevronRight, X } from 'lucide-vue-next'
 import { api } from '../../../utils/api'
 import Swal from 'sweetalert2'
@@ -208,10 +208,10 @@ const fetchQueue = async () => {
       nik: q.patient?.nik || q.nik || '-',
       initials: (q.patient?.name || q.name || '--').split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase(),
       avatarBg: 'bg-primary/10 text-primary',
-      jenis: q.jenis || q.patient?.jenis || 'Umum',
+      jenis: q.patient_type === 'bpjs' ? 'BPJS' : 'Umum',
       keluhan: q.keluhan || '-',
       dokumenLengkap: true,
-      verificationStatus: q.status === 'registered' ? 'pending' : q.status === 'in_progress' ? 'approved' : q.status === 'done' ? 'approved' : 'pending',
+      verificationStatus: q.status === 'cancelled' || q.status === 'skipped' ? 'rejected' : q.status === 'registered' || q.status === 'booked' ? 'pending' : 'approved',
     }))
   } catch (e) {
     console.error('Gagal fetch:', e)
@@ -279,5 +279,7 @@ const verificationStatusDot = (s) => {
   return 'bg-error'
 }
 
-onMounted(fetchQueue)
+let pollTimer = null
+onMounted(() => { fetchQueue(); pollTimer = setInterval(fetchQueue, 15000) })
+onUnmounted(() => { if (pollTimer) clearInterval(pollTimer) })
 </script>
