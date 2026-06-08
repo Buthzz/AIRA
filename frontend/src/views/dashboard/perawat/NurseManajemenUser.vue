@@ -247,6 +247,7 @@ import {
   Sun, Sunset, Moon
 } from 'lucide-vue-next'
 import { api } from '../../../utils/api'
+import Swal from 'sweetalert2'
 
 const searchQuery = ref('')
 const shiftFilter = ref('')
@@ -323,18 +324,27 @@ const fetchStaff = async () => {
 
 const saveStaff = async () => {
   try {
-    const payload = { 
-      name: form.value.name, 
-      email: `${form.value.name.replace(/\s+/g, '.').toLowerCase()}@rsrahmanrahim.id`,
-      password: 'perawat123',
-      nip: form.value.nip, 
-      jabatan: form.value.jabatan, 
-      unit: form.value.unit, 
-      shift: form.value.shift 
-    }
+    const safeEmail = `${form.value.name.replace(/[^a-zA-Z0-9]/g, '.').replace(/\.+/g, '.').replace(/^\.|\.$/g, '').toLowerCase()}@rsrahmanrahim.id`
     if (editingStaff.value) {
+      const payload = { 
+        name: form.value.name, 
+        email: safeEmail,
+        nip: form.value.nip || null, 
+        jabatan: form.value.jabatan || null, 
+        unit: form.value.unit || null, 
+        shift: form.value.shift || null 
+      }
       await api.put(`/api/nurse/staff/${editingStaff.value.id}`, payload)
     } else {
+      const payload = { 
+        name: form.value.name, 
+        email: safeEmail,
+        password: 'perawat123',
+        nip: form.value.nip || null, 
+        jabatan: form.value.jabatan || null, 
+        unit: form.value.unit || null, 
+        shift: form.value.shift || null 
+      }
       await api.post('/api/nurse/staff', payload)
     }
     await fetchStaff()
@@ -346,7 +356,17 @@ const saveStaff = async () => {
 }
 
 const deleteStaff = async (id) => {
-  if (!confirm('Hapus perawat ini? Data yang sudah dihapus tidak bisa dikembalikan.')) return
+  const result = await Swal.fire({
+    title: 'Hapus Perawat?',
+    text: 'Data yang sudah dihapus tidak bisa dikembalikan.',
+    icon: 'warning',
+    showCancelButton: true,
+    confirmButtonColor: '#dc2626',
+    cancelButtonColor: '#6b7280',
+    confirmButtonText: 'Ya, Hapus',
+    cancelButtonText: 'Batal',
+  })
+  if (!result.isConfirmed) return
   try {
     await api.delete(`/api/nurse/staff/${id}`)
     await fetchStaff()

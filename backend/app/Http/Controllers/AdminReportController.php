@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\PatientScheduleSelection;
+use App\Models\User;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
@@ -24,7 +25,7 @@ class AdminReportController extends Controller
         $baseQuery = PatientScheduleSelection::query()
             ->whereBetween('appointment_date', [$from, $to]);
 
-        $totalVisits = (clone $baseQuery)->where('status', 'done')->count();
+        $totalVisits = (clone $baseQuery)->whereNotIn('status', ['cancelled', 'skipped'])->count();
 
         $avgWaitTime = (clone $baseQuery)
             ->whereNotNull('called_at')
@@ -47,6 +48,8 @@ class AdminReportController extends Controller
             ->orderBy('appointment_date')
             ->get();
 
+        $activeStaff = User::query()->where('is_active', true)->whereIn('role', ['admin', 'dokter', 'perawat'])->count();
+
         return response()->json([
             'message' => 'Statistik global berhasil diambil.',
             'data' => [
@@ -55,6 +58,7 @@ class AdminReportController extends Controller
                 'avg_wait_time' => round($avgWaitTime ?: 0),
                 'busiest_poli' => $busiestPoli,
                 'daily_trend' => $dailyTrend,
+                'active_staff' => $activeStaff,
             ],
         ]);
     }

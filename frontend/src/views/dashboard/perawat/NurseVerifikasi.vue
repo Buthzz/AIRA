@@ -173,6 +173,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { Search, Clock, CircleCheck, XCircle, AlertTriangle, Eye, ChevronLeft, ChevronRight, X } from 'lucide-vue-next'
 import { api } from '../../../utils/api'
+import Swal from 'sweetalert2'
 
 const searchQuery = ref('')
 const activeStatusFilter = ref('Semua')
@@ -241,17 +242,27 @@ const verifyPatient = async (p) => {
     await api.post(`/api/queue/${p.id}/status`, { status: 'booked' })
     p.verificationStatus = 'approved'
   } catch (e) {
-    alert('Gagal: ' + e.message)
+    Swal.fire({ icon: 'error', title: 'Gagal', text: e.message })
   }
 }
 
 const rejectPatient = async (p) => {
-  if (!confirm(`Tolak verifikasi ${p.name}?`)) return
+  const result = await Swal.fire({
+    title: 'Tolak Verifikasi?',
+    text: `Tolak verifikasi ${p.name}?`,
+    icon: 'warning',
+    showCancelButton: true,
+    confirmButtonColor: '#dc2626',
+    cancelButtonColor: '#6b7280',
+    confirmButtonText: 'Ya, Tolak',
+    cancelButtonText: 'Batal',
+  })
+  if (!result.isConfirmed) return
   try {
     await api.post(`/api/queue/${p.id}/status`, { status: 'cancelled' })
     p.verificationStatus = 'rejected'
   } catch (e) {
-    alert('Gagal: ' + e.message)
+    Swal.fire({ icon: 'error', title: 'Gagal', text: e.message })
   }
 }
 

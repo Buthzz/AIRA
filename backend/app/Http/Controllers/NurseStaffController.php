@@ -81,7 +81,7 @@ class NurseStaffController extends Controller
             'name' => $validated['name'] ?? null,
             'email' => $validated['email'] ?? null,
             'password' => $validated['password'] ?? null,
-        ], fn ($v) => $v !== null);
+        ], fn ($v) => $v !== null && $v !== '');
 
         if (!empty($userData)) {
             $nurseStaff->user->update($userData);

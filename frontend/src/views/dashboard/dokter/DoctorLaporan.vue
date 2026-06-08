@@ -123,23 +123,61 @@ const umumPercent = computed(() => {
   return t > 0 ? Math.round((distribution.value.umum / t) * 100) : 0
 })
 
+const monthlyLabels = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des']
+
 const fetchRecap = async () => {
   try {
-    const [statsRes, queueRes] = await Promise.all([
-      api.get('/api/queue/stats', { appointment_date: new Date().toISOString().split('T')[0] }).catch(() => ({ data: {} })),
-      api.get('/api/queue', { appointment_date: new Date().toISOString().split('T')[0] }).catch(() => ({ data: [] })),
+    const today = new Date().toISOString().split('T')[0]
+    const thisMonth = new Date().getMonth() + 1
+    const thisYear = new Date().getFullYear()
+    const monthStart = new Date(thisYear, thisMonth - 1, 1).toISOString().split('T')[0]
+    const monthEnd = new Date(thisYear, thisMonth, 0).toISOString().split('T')[0]
+
+    const [statsRes, queueRes, monthlyRes] = await Promise.all([
+      api.get('/api/queue/stats', { appointment_date: today }).catch(() => ({ data: {} })),
+      api.get('/api/queue', { appointment_date: today }).catch(() => ({ data: [] })),
+      api.get('/api/admin/stats/global', {
+        from_date: new Date(thisYear, 0, 1).toISOString().split('T')[0],
+        to_date: new Date(thisYear, 11, 31).toISOString().split('T')[0],
+      }).catch(() => ({ data: {} })),
     ])
     const s = statsRes?.data || {}
+
+    // monthly chart data (from yearly global stats)
+    const monthly = monthlyRes?.data || monthlyRes
+    let monthCounts = Array(12).fill(0)
+    if (Array.isArray(monthly?.daily_trend)) {
+      monthly.daily_trend.forEach(d => {
+        if (d.appointment_date) {
+          const m = new Date(d.appointment_date).getMonth()
+          monthCounts[m] += (d.total || 0)
+        }
+      })
+      chartData.value = monthCounts.map((v, i) => ({ label: monthlyLabels[i], value: v }))
+    }
+
+    // Calculate avg service time from queue data
+    const queues = queueRes?.data || queueRes || []
+    const doneQueues = queues.filter(q => q.status === 'done' && q.started_at && q.finished_at)
+    let avgTime = 0
+    if (doneQueues.length > 0) {
+      const totalMinutes = doneQueues.reduce((sum, q) => {
+        const start = new Date(q.started_at)
+        const end = new Date(q.finished_at)
+        return sum + (end - start) / 60000
+      }, 0)
+      avgTime = Math.round(totalMinutes / doneQueues.length)
+    }
+
     stats.value = {
       todayDone: s.done || 0,
-      monthlyTotal: s.total || 0,
-      avgTime: 0,
+      monthlyTotal: monthCounts[thisMonth - 1] || 0,
+      avgTime,
       satisfaction: 4.8,
     }
 
-    // distribution from queue data
-    const queues = queueRes?.data || queueRes || []
-    const bpjs = queues.filter(q => q.jenis === 'BPJS' || q.patient?.jenis === 'BPJS').length
+    // distribution from queue data - filter by patient_type
+    const bpjs = queues.filter(q => q.patient_type === 'bpjs').length
     const umum = queues.length - bpjs
     distribution.value = { bpjs, umum }
   } catch (e) {

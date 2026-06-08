@@ -170,8 +170,8 @@
 import { ref, computed, onMounted } from 'vue'
 import {
   UsersRound, ShieldCheck, Server, UserCog, TrendingUp,
-  Activity as ActivityIcon, UserCheck, CalendarCheck,
-  ArrowRight, Building2, FileBarChart
+  Activity as ActivityIcon, UserCheck, CalendarCheck, QrCode,
+  ArrowRight, Building2, FileBarChart, XCircle, Clock
 } from 'lucide-vue-next'
 import { api } from '../../../utils/api'
 
@@ -186,12 +186,24 @@ const maxChartValue = computed(() => Math.max(...chartData.value.map(d => d.valu
 const activityLogs = ref([])
 const summary = ref({ totalVisits: 0, avgWaitTime: 0, busiestPoli: '-' })
 
-const dayNames = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab']
+const actionStyles = {
+  walkin_registered: { icon: UserCheck, bg: 'bg-primary/10', color: 'text-primary', title: 'Pendaftaran Walk-in', timeColor: 'text-blue-600' },
+  online_registered: { icon: CalendarCheck, bg: 'bg-action/10', color: 'text-action', title: 'Pendaftaran Online', timeColor: 'text-green-600' },
+  qr_verified: { icon: QrCode, bg: 'bg-purple-50', color: 'text-purple-600', title: 'QR Diverifikasi', timeColor: 'text-purple-600' },
+  patient_called: { icon: ActivityIcon, bg: 'bg-amber-50', color: 'text-amber-600', title: 'Pasien Dipanggil', timeColor: 'text-amber-600' },
+  status_changed: { icon: Clock, bg: 'bg-blue-50', color: 'text-blue-600', title: 'Status Berubah', timeColor: 'text-blue-600' },
+  queue_cancelled: { icon: XCircle, bg: 'bg-red-50', color: 'text-red-600', title: 'Antrean Dibatalkan', timeColor: 'text-red-600' },
+  session_opened: { icon: ActivityIcon, bg: 'bg-green-50', color: 'text-green-600', title: 'Sesi Dibuka', timeColor: 'text-green-600' },
+  session_closed: { icon: XCircle, bg: 'bg-gray-50', color: 'text-gray-600', title: 'Sesi Ditutup', timeColor: 'text-gray-600' },
+}
 
 const fetchStats = async () => {
   try {
-    const result = await api.get('/api/admin/stats/global')
-    const data = result?.data || result
+    const [statsResult, logsResult] = await Promise.all([
+      api.get('/api/admin/stats/global'),
+      api.get('/api/admin/activity-logs', { limit: 10 }).catch(() => ({ data: [] })),
+    ])
+    const data = statsResult?.data || statsResult
     if (data) {
       const todayVal = Array.isArray(data.daily_trend) && data.daily_trend.length > 0
         ? data.daily_trend[data.daily_trend.length - 1].total || 0
@@ -200,7 +212,7 @@ const fetchStats = async () => {
         dailyVisits: todayVal || data.total_visits || 0,
         systemStatus: 'Optimal',
         serverLoad: 0,
-        activeStaff: 0,
+        activeStaff: data.active_staff || 0,
       }
       summary.value = {
         totalVisits: data.total_visits || 0,
@@ -218,6 +230,21 @@ const fetchStats = async () => {
           isHighlight: d.appointment_date === new Date().toISOString().split('T')[0],
         }))
       }
+    }
+    const logsData = logsResult?.data || logsResult || []
+    if (Array.isArray(logsData)) {
+      activityLogs.value = logsData.slice(0, 10).map(log => {
+        const style = actionStyles[log.action] || { icon: ActivityIcon, bg: 'bg-gray-50', color: 'text-gray-600', title: log.action, timeColor: 'text-gray-600' }
+        return {
+          icon: style.icon,
+          bgColor: style.bg,
+          iconColor: style.color,
+          title: style.title,
+          description: log.description || '-',
+          time: log.time || '',
+          timeColor: style.timeColor,
+        }
+      })
     }
   } catch (e) {
     console.error('Gagal fetch stats:', e)

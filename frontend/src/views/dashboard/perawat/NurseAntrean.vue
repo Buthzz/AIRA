@@ -266,6 +266,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { Search, UsersRound, Hourglass, Stethoscope, CircleCheck, Eye, ChevronLeft, ChevronRight, X } from 'lucide-vue-next'
 import { api } from '../../../utils/api'
+import Swal from 'sweetalert2'
 
 const searchQuery = ref('')
 const activeFilter = ref('Semua')
@@ -342,7 +343,7 @@ const callPatient = async (row) => {
     await api.post('/api/queue/call-next', { doctor_schedule_id: row.scheduleId })
     await fetchQueue()
   } catch (e) {
-    alert('Gagal: ' + e.message)
+    Swal.fire({ icon: 'error', title: 'Gagal', text: e.message })
   }
 }
 
@@ -351,7 +352,7 @@ const updateStatus = async (row, status) => {
     await api.post(`/api/queue/${row.id}/status`, { status })
     await fetchQueue()
   } catch (e) {
-    alert('Gagal: ' + e.message)
+    Swal.fire({ icon: 'error', title: 'Gagal', text: e.message })
   }
 }
 
@@ -382,7 +383,7 @@ const submitScreening = async () => {
     showScreeningModal.value = false
     await fetchQueue()
   } catch (e) {
-    alert('Gagal: ' + e.message)
+    Swal.fire({ icon: 'error', title: 'Gagal', text: e.message })
   } finally {
     screeningLoading.value = false
   }
@@ -398,7 +399,7 @@ const openDetailModal = async (row) => {
     const result = await api.get(`/api/doctor/queues/${row.id}/detail`)
     detailData.value = result?.data || result
   } catch (e) {
-    alert('Gagal memuat detail: ' + e.message)
+    Swal.fire({ icon: 'error', title: 'Gagal', text: e.message })
     showDetailModal.value = false
   }
 }

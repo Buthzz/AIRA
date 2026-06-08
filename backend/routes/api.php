@@ -39,6 +39,7 @@ Route::prefix('admin')->middleware(['auth', 'role:admin'])->group(function () {
     Route::delete('/doctor-schedules/{doctorSchedule}', [DoctorScheduleController::class, 'adminDestroy']);
     Route::get('/stats/global', [AdminReportController::class, 'globalStats']);
     Route::get('/reports/export-monthly', [AdminReportController::class, 'exportMonthly']);
+    Route::get('/activity-logs', [\App\Http\Controllers\ActivityLogController::class, 'index']);
     Route::get('/users', [AdminUserController::class, 'index']);
     Route::post('/users', [AdminUserController::class, 'store']);
     Route::put('/users/{user}', [AdminUserController::class, 'update']);
@@ -56,6 +57,7 @@ Route::prefix('patient')->middleware(['auth', 'role:pasien'])->group(function ()
     Route::get('/doctor-schedules', [DoctorScheduleController::class, 'index']);
     Route::post('/doctor-schedules/choose', [DoctorScheduleController::class, 'choose']);
     Route::get('/queues/active', [DoctorScheduleController::class, 'patientActiveQueue']);
+    Route::post('/queues/{selection}/cancel', [QueueController::class, 'patientCancelQueue']);
     Route::get('/visits/history', [ExaminationController::class, 'patientVisitHistory']);
 });
 

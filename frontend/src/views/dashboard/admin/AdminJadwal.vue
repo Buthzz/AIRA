@@ -41,6 +41,8 @@
               <th class="px-4 py-3 text-left">Hari</th>
               <th class="px-4 py-3 text-left">Jam</th>
               <th class="px-4 py-3 text-center">Kuota</th>
+              <th class="px-4 py-3 text-center">Terisi</th>
+              <th class="px-4 py-3 text-center">Sisa</th>
               <th class="px-4 py-3 text-center">Status</th>
               <th class="px-4 py-3 text-center">Aksi</th>
             </tr>
@@ -52,6 +54,12 @@
               <td class="px-4 py-3">{{ row.day_label }}</td>
               <td class="px-4 py-3">{{ row.start_time.slice(0,5) }} - {{ row.end_time.slice(0,5) }}</td>
               <td class="px-4 py-3 text-center">{{ row.default_quota }}</td>
+              <td class="px-4 py-3 text-center">{{ row.booked ?? 0 }}</td>
+              <td class="px-4 py-3 text-center">
+                <span :class="(row.remaining_quota ?? row.default_quota) > 0 ? 'text-action font-semibold' : 'text-error font-semibold'">
+                  {{ row.remaining_quota ?? row.default_quota }}
+                </span>
+              </td>
               <td class="px-4 py-3 text-center">
                 <span class="px-2 py-1 rounded-full text-xs" :class="row.is_active ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'">
                   {{ row.is_active ? 'Aktif' : 'Nonaktif' }}
@@ -63,7 +71,7 @@
               </td>
             </tr>
             <tr v-if="filteredRows.length === 0">
-              <td colspan="7" class="px-4 py-6 text-center text-gray-text">Belum ada jadwal.</td>
+              <td colspan="9" class="px-4 py-6 text-center text-gray-text">Belum ada jadwal.</td>
             </tr>
           </tbody>
         </table>
@@ -128,6 +136,7 @@
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
+import Swal from 'sweetalert2'
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'
 
@@ -257,12 +266,22 @@ const saveSchedule = async () => {
 }
 
 const removeSchedule = async (row) => {
-  if (!confirm(`Hapus jadwal ${row.doctor_name} (${row.day_label})?`)) return
+  const result = await Swal.fire({
+    title: 'Hapus Jadwal?',
+    text: `Hapus jadwal ${row.doctor_name} (${row.day_label})?`,
+    icon: 'warning',
+    showCancelButton: true,
+    confirmButtonColor: '#dc2626',
+    cancelButtonColor: '#6b7280',
+    confirmButtonText: 'Ya, Hapus',
+    cancelButtonText: 'Batal',
+  })
+  if (!result.isConfirmed) return
   try {
     await fetchJson(`${API_BASE_URL}/api/admin/doctor-schedules/${row.id}`, { method: 'DELETE' })
     await loadAll()
   } catch (e) {
-    alert(e.message)
+    Swal.fire({ icon: 'error', title: 'Gagal', text: e.message })
   }
 }
 

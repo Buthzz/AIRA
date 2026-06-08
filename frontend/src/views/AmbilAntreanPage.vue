@@ -166,46 +166,72 @@
               Tentukan Tanggal & Sesi
             </h2>
 
-            <div
-              class="bg-gray-50 rounded-xl p-3 flex items-center gap-3 mb-6 border border-gray-100"
-            >
-              <img :src="booking.doctor?.image" class="w-10 h-10 rounded-full object-cover" />
+            <div v-if="!booking.doctor && showDoctorSelector" class="mb-6 space-y-4">
               <div>
-                <p class="text-xs text-gray-500">Pilihan Dokter</p>
-                <p class="font-semibold text-sm text-dark">
-                  {{ booking.doctor?.name }}
-                  <span class="text-gray-400 font-normal">({{ booking.poli }})</span>
-                </p>
-              </div>
-            </div>
-
-            <div class="space-y-4">
-              <div>
-                <label class="block text-sm font-semibold text-dark mb-2">Pilih Slot Jadwal</label>
+                <label class="block text-sm font-semibold text-dark mb-2">Pilih Poli & Dokter</label>
                 <select
-                  v-model="booking.selectedScheduleId"
+                  v-model="selectedDoctorId"
+                  @change="onDoctorChange"
                   class="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-colors"
                 >
-                  <option value="">Pilih slot jadwal</option>
+                  <option value="">Pilih dokter</option>
                   <option
-                    v-for="slot in doctorSchedules"
-                    :key="slot.doctor_schedule_id"
-                    :value="String(slot.doctor_schedule_id)"
+                    v-for="doc in availableDoctors"
+                    :key="doc.doctor_id"
+                    :value="String(doc.doctor_id)"
                   >
-                    {{ slot.day_label }} - {{ slot.start_time.slice(0, 5) }} -
-                    {{ slot.end_time.slice(0, 5) }}
+                    {{ doc.doctor_name }} - {{ doc.poli_name }}
                   </option>
                 </select>
               </div>
+            </div>
 
-              <div>
-                <label class="block text-sm font-semibold text-dark mb-2">Tanggal Kunjungan</label>
-                <input
-                  v-model="booking.appointmentDate"
-                  type="date"
-                  class="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-colors"
-                />
+            <div v-if="booking.doctor">
+              <div
+                class="bg-gray-50 rounded-xl p-3 flex items-center gap-3 mb-6 border border-gray-100"
+              >
+                <img :src="booking.doctor?.image" class="w-10 h-10 rounded-full object-cover" />
+                <div>
+                  <p class="text-xs text-gray-500">Pilihan Dokter</p>
+                  <p class="font-semibold text-sm text-dark">
+                    {{ booking.doctor?.name }}
+                    <span class="text-gray-400 font-normal">({{ booking.poli }})</span>
+                  </p>
+                </div>
               </div>
+
+              <div class="space-y-4">
+                <div>
+                  <label class="block text-sm font-semibold text-dark mb-2">Pilih Slot Jadwal</label>
+                  <select
+                    v-model="booking.selectedScheduleId"
+                    class="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-colors"
+                  >
+                    <option value="">Pilih slot jadwal</option>
+                    <option
+                      v-for="slot in doctorSchedules"
+                      :key="slot.doctor_schedule_id"
+                      :value="String(slot.doctor_schedule_id)"
+                    >
+                      {{ slot.day_label }} - {{ slot.start_time.slice(0, 5) }} -
+                      {{ slot.end_time.slice(0, 5) }}
+                    </option>
+                  </select>
+                </div>
+
+                <div>
+                  <label class="block text-sm font-semibold text-dark mb-2">Tanggal Kunjungan</label>
+                  <input
+                    v-model="booking.appointmentDate"
+                    type="date"
+                    class="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-colors"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div v-if="!booking.doctor" class="text-center py-8 text-gray-text">
+              <p>Silakan pilih poli dan dokter terlebih dahulu.</p>
             </div>
 
             <div class="flex justify-between mt-8 pt-4 border-t border-gray-100">
@@ -452,6 +478,9 @@ let toastTimer = null;
 
 const patientDataLocal = ref({});
 const userDataLocal = ref({});
+const availableDoctors = ref([]);
+const showDoctorSelector = ref(false);
+const selectedDoctorId = ref('');
 
 const loggedInPatientName = computed(() => {
   return patientDataLocal.value?.name || userDataLocal.value?.name || 'Pasien';
@@ -569,6 +598,32 @@ const estimatedTimeDisplay = computed(() => {
   return `${selected.start_time.slice(0, 5)} WIB`;
 });
 
+const fetchDoctors = async () => {
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/patient/doctor-schedules?day_of_week=${new Date().getDay()}`, {
+      headers: { Accept: 'application/json' },
+      credentials: 'include',
+    })
+    const result = await res.json()
+    availableDoctors.value = result?.data || []
+  } catch {
+    // silent
+  }
+}
+
+const onDoctorChange = () => {
+  const doc = availableDoctors.value.find(d => String(d.doctor_id) === selectedDoctorId.value)
+  if (!doc) return
+  booking.value.poli = doc.poli_name || ''
+  booking.value.doctor = {
+    id: doc.doctor_id,
+    name: doc.doctor_name,
+    image: '/images/logo-rs.jpg',
+    schedules: doc.schedules || [],
+  }
+  booking.value.selectedScheduleId = ''
+}
+
 const fetchJson = async (url, options = {}) => {
   const response = await fetch(url, {
     headers: {
@@ -589,22 +644,26 @@ onMounted(() => {
   userDataLocal.value = JSON.parse(localStorage.getItem('userData') || '{}');
 
   const raw = sessionStorage.getItem('selected_schedule_context');
-  if (!raw) return;
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw);
+      selectedScheduleContext.value = parsed;
+      booking.value.poli = parsed?.poli_name || '';
+      booking.value.doctor = {
+        id: parsed?.doctor_id,
+        name: parsed?.doctor_name,
+        image: '/images/logo-rs.jpg',
+        schedules: parsed?.schedules || [],
+      };
+      booking.value.patientType = 'self';
+    } catch {
+      // ignore invalid storage
+    }
+  }
 
-  try {
-    const parsed = JSON.parse(raw);
-    selectedScheduleContext.value = parsed;
-    booking.value.poli = parsed?.poli_name || '';
-    booking.value.doctor = {
-      id: parsed?.doctor_id,
-      name: parsed?.doctor_name,
-      image: '/images/logo-rs.jpg',
-      schedules: parsed?.schedules || [],
-    };
-
-    booking.value.patientType = 'self';
-  } catch {
-    // ignore invalid storage
+  if (!booking.value.doctor) {
+    showDoctorSelector.value = true
+    fetchDoctors()
   }
 });
 </script>

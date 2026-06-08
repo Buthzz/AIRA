@@ -202,6 +202,7 @@ import {
   ChevronLeft, ChevronRight
 } from 'lucide-vue-next'
 import { api } from '../../../utils/api'
+import Swal from 'sweetalert2'
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'
 const selectedPeriod = ref('this-month')
@@ -320,21 +321,24 @@ const paginatedReports = computed(() => {
   return filteredReports.value.slice(start, start + perPage)
 })
 
+const formatExtensions = { pdf: 'pdf', excel: 'xlsx', csv: 'csv' }
+
 const exportReport = async (format) => {
   try {
+    const ext = formatExtensions[format] || format
     const response = await fetch(`${API_BASE_URL}/api/admin/reports/export-monthly?format=${format}`, { credentials: 'include' })
     if (response.ok) {
       const blob = await response.blob()
       const a = document.createElement('a')
       a.href = URL.createObjectURL(blob)
-      a.download = `laporan-bulanan.${format}`
+      a.download = `laporan-bulanan.${ext}`
       a.click()
     } else {
       const err = await response.json().catch(() => ({}))
-      alert('Gagal export: ' + (err.message || 'Terjadi kesalahan'))
+      Swal.fire({ icon: 'error', title: 'Gagal Export', text: err.message || 'Terjadi kesalahan' })
     }
   } catch (e) {
-    alert('Gagal export: ' + e.message)
+    Swal.fire({ icon: 'error', title: 'Gagal Export', text: e.message })
   }
 }
 

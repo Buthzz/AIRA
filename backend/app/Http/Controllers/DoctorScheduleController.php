@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Events\QueueUpdated;
+use App\Models\ActivityLog;
 use App\Models\DoctorSchedule;
 use App\Models\Patient;
 use App\Models\PatientScheduleSelection;
@@ -39,7 +40,12 @@ class DoctorScheduleController extends Controller
             'poli_id' => ['nullable', 'integer', 'exists:polis,id'],
             'day_of_week' => ['nullable', 'integer', 'between:0,6'],
             'is_active' => ['nullable', 'boolean'],
+            'appointment_date' => ['nullable', 'date'],
         ]);
+
+        $apptDate = isset($validated['appointment_date'])
+            ? Carbon::parse($validated['appointment_date'])->toDateString()
+            : now()->toDateString();
 
         $schedules = DoctorSchedule::query()
             ->with(['doctor:id,name,role', 'poli:id,code,name'])
@@ -52,7 +58,14 @@ class DoctorScheduleController extends Controller
             ->orderBy('day_of_week')
             ->orderBy('start_time')
             ->get()
-            ->map(function ($item) {
+            ->map(function ($item) use ($apptDate) {
+                $bookedCount = PatientScheduleSelection::query()
+                    ->where('doctor_schedule_id', $item->id)
+                    ->whereDate('appointment_date', $apptDate)
+                    ->whereIn('status', ['registered', 'booked', 'called', 'in_progress'])
+                    ->count();
+                $remaining = max(0, (int) ($item->default_quota ?? 30) - $bookedCount);
+
                 return [
                     'id' => $item->id,
                     'doctor_id' => $item->doctor_id,
@@ -65,6 +78,8 @@ class DoctorScheduleController extends Controller
                     'start_time' => $item->start_time,
                     'end_time' => $item->end_time,
                     'default_quota' => $item->default_quota,
+                    'booked' => $bookedCount,
+                    'remaining_quota' => $remaining,
                     'is_active' => $item->is_active,
                 ];
             });
@@ -341,6 +356,17 @@ class DoctorScheduleController extends Controller
                 'message' => 'Pasien sudah memilih jadwal ini pada tanggal tersebut.',
                 'data' => $selection['data'],
             ]);
+        }
+
+        if ($selection['type'] === 'created') {
+            try {
+                ActivityLog::query()->create([
+                    'user_id' => $request->user()?->id,
+                    'action' => 'online_registered',
+                    'description' => "Pasien {$request->user()?->name} mendaftar antrean online di {$schedule->poli?->name}",
+                ]);
+            } catch (\Throwable) {
+            }
         }
 
         return response()->json([

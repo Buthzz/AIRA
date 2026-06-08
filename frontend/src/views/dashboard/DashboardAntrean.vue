@@ -76,9 +76,10 @@
       <div class="p-6 md:p-8 w-full md:w-72 bg-gray-50 flex flex-col justify-center gap-4 shrink-0">
         <div class="text-center mb-4">
           <div
-            class="w-16 h-16 bg-white rounded-2xl mx-auto shadow-sm border border-gray-100 flex items-center justify-center p-2 mb-3"
+            class="w-24 h-24 bg-white rounded-2xl mx-auto shadow-sm border border-gray-100 flex items-center justify-center p-1 mb-3"
           >
-            <QrCode class="w-full h-full text-dark" />
+            <img v-if="qrDataUrl" :src="qrDataUrl" alt="QR Code" class="w-full h-full" />
+            <QrCode v-else class="w-full h-full text-dark" />
           </div>
           <p class="text-xs text-gray-500">Tunjukkan QR ini saat dipanggil</p>
         </div>
@@ -136,7 +137,7 @@
  * Animasi dan styling menggunakan Tailwind CSS.
  */
 
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import {
   Stethoscope,
   QrCode,
@@ -146,6 +147,8 @@ import {
   CheckCircle2,
   AlertCircle,
 } from 'lucide-vue-next';
+import QRCode from 'qrcode'
+import Swal from 'sweetalert2'
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000';
 
 // State untuk menyimpan data tiket antrean yang sedang aktif
@@ -154,6 +157,7 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000
 const loading = ref(false);
 const errorMessage = ref('');
 const activeQueueRaw = ref(null);
+const qrDataUrl = ref('');
 
 const activeQueue = computed(() => {
   if (!activeQueueRaw.value) return null;
@@ -207,6 +211,14 @@ const fetchJson = async (url, options = {}) => {
   return result;
 };
 
+const generateQr = async () => {
+  const token = activeQueueRaw.value?.qr_token
+  if (!token) { qrDataUrl.value = ''; return }
+  try {
+    qrDataUrl.value = await QRCode.toDataURL(token, { width: 200, margin: 2, color: { dark: '#1a1a2e' } })
+  } catch { qrDataUrl.value = '' }
+}
+
 const loadActiveQueue = async () => {
   loading.value = true;
   errorMessage.value = '';
@@ -219,6 +231,7 @@ const loadActiveQueue = async () => {
 
     const result = await fetchJson(url);
     activeQueueRaw.value = result?.data || null;
+    await generateQr();
   } catch (error) {
     errorMessage.value = error.message || 'Gagal memuat antrean.';
   } finally {
@@ -232,21 +245,80 @@ const downloadTicket = () => {
     return
   }
   showToast('Mengunduh tiket antrean digital...', 'success')
-  window.open(`${API_BASE_URL}/api/queue/${activeQueueRaw.value.id}/ticket`, '_blank')
+  const raw = activeQueueRaw.value
+  const qrImg = qrDataUrl.value || ''
+  const prefix = raw.patient_type === 'bpjs' ? 'B' : 'A'
+  const queueNumber = `${prefix}-${String(Number(raw.queue_estimate || 0)).padStart(2, '0')}`
+  const date = raw.appointment_date || '-'
+  const startTime = String(raw.start_time || '').slice(0, 5)
+  const patientName = raw.patient?.name || raw.poli_name || '-'
+  const doctorName = raw.doctor_schedule?.doctor_name || '-'
+  const win = window.open('', '_blank')
+  if (!win) return
+  win.document.write(`
+<!DOCTYPE html>
+<html lang="id">
+<head><meta charset="UTF-8"><title>Tiket Antrean</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: 'Segoe UI', system-ui, sans-serif; background: #f1f5f9; display: flex; justify-content: center; align-items: center; min-height: 100vh; padding: 20px; }
+.ticket { max-width: 360px; width: 100%; background: #fff; border-radius: 20px; box-shadow: 0 10px 40px rgba(0,0,0,0.1); overflow: hidden; position: relative; }
+.ticket-header { background: linear-gradient(135deg, #0ea5e9, #059669); padding: 24px; text-align: center; }
+.ticket-header h1 { color: #fff; font-size: 14px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; }
+.ticket-body { padding: 24px 24px 16px; text-align: center; }
+.queue-label { font-size: 11px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 2px; margin-bottom: 4px; }
+.queue-number { font-size: 52px; font-weight: 900; color: #0f172a; letter-spacing: -2px; line-height: 1; }
+.ticket-divider { border: none; border-top: 2px dashed #e2e8f0; margin: 16px 0; }
+.info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; text-align: left; }
+.info-item { }
+.info-item label { font-size: 10px; font-weight: 600; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px; }
+.info-item p { font-size: 14px; font-weight: 700; color: #0f172a; margin-top: 2px; }
+.qr-section { padding: 16px 24px 24px; text-align: center; }
+.qr-section img { width: 120px; height: 120px; margin-bottom: 8px; }
+.qr-section p { font-size: 11px; color: #94a3b8; }
+.footer { background: #f8fafc; padding: 12px; text-align: center; font-size: 10px; color: #94a3b8; }
+@media print { body { padding: 0; background: #fff; } .ticket { box-shadow: none; } }
+</style></head>
+<body>
+<div class="ticket">
+  <div class="ticket-header"><h1>AIRA - Antrean Instan Rawat Jalan</h1></div>
+  <div class="ticket-body">
+    <p class="queue-label">Nomor Antrean</p>
+    <p class="queue-number">${queueNumber}</p>
+    <hr class="ticket-divider">
+    <div class="info-grid">
+      <div class="info-item"><label>Pasien</label><p>${patientName}</p></div>
+      <div class="info-item"><label>Dokter</label><p>${doctorName}</p></div>
+      <div class="info-item"><label>Poli</label><p>${raw.poli_name || '-'}</p></div>
+      <div class="info-item"><label>Tanggal</label><p>${date}</p></div>
+    </div>
+  </div>
+  ${qrImg ? `<div class="qr-section"><img src="${qrImg}" alt="QR Code"><p>Scan QR ini saat pendaftaran</p></div>` : ''}
+  <div class="footer">Tiket digital ini adalah bukti antrean yang sah. Hadir 15 menit sebelum estimasi.</div>
+</div>
+<script>window.onload=function(){setTimeout(function(){window.print()},500)}<' + '/script>
+</body></html>`)
+  win.document.close()
 }
 
 const cancelQueue = async () => {
   if (!activeQueueRaw.value?.id) return
-  const confirmCancel = confirm(
-    'Apakah Anda yakin ingin membatalkan antrean ini? Tindakan ini tidak dapat diurungkan.',
-  )
-  if (!confirmCancel) return
+  const result = await Swal.fire({
+    title: 'Batalkan Antrean?',
+    text: 'Apakah Anda yakin ingin membatalkan antrean ini? Tindakan ini tidak dapat diurungkan.',
+    icon: 'warning',
+    showCancelButton: true,
+    confirmButtonColor: '#dc2626',
+    cancelButtonColor: '#6b7280',
+    confirmButtonText: 'Ya, Batalkan',
+    cancelButtonText: 'Batal',
+  })
+  if (!result.isConfirmed) return
   try {
-    await fetch(`${API_BASE_URL}/api/queue/${activeQueueRaw.value.id}/status`, {
+    await fetch(`${API_BASE_URL}/api/patient/queues/${activeQueueRaw.value.id}/cancel`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       credentials: 'include',
-      body: JSON.stringify({ status: 'cancelled' }),
     })
     showToast('Antrean berhasil dibatalkan.', 'success')
     activeQueueRaw.value = null

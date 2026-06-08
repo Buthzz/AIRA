@@ -238,6 +238,7 @@ import {
   UsersRound, ShieldCheck, Stethoscope, ClipboardList, TrendingUp
 } from 'lucide-vue-next'
 import { api } from '../../../utils/api'
+import Swal from 'sweetalert2'
 
 const searchQuery = ref('')
 const currentPage = ref(1)
@@ -348,19 +349,29 @@ const saveUser = async () => {
     closeModal()
     await fetchUsers()
   } catch (e) {
-    alert(e.message)
+    Swal.fire({ icon: 'error', title: 'Gagal', text: e.message })
   }
 }
 
 const deleteUser = async (id) => {
-  if (!confirm('Hapus user ini?')) return
+  const result = await Swal.fire({
+    title: 'Hapus User?',
+    text: 'User yang sudah dihapus tidak bisa dikembalikan.',
+    icon: 'warning',
+    showCancelButton: true,
+    confirmButtonColor: '#dc2626',
+    cancelButtonColor: '#6b7280',
+    confirmButtonText: 'Ya, Hapus',
+    cancelButtonText: 'Batal',
+  })
+  if (!result.isConfirmed) return
   try {
     await api.delete(`/api/admin/users/${id}`)
     openMenuId.value = null
     showToast('User berhasil dihapus!')
     await fetchUsers()
   } catch (e) {
-    alert(e.message)
+    Swal.fire({ icon: 'error', title: 'Gagal', text: e.message })
   }
 }
 

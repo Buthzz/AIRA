@@ -55,8 +55,9 @@
           <!-- Action -->
           <button
             :disabled="poli.status !== 'Buka'"
+            @click="ambilAntrean(poli)"
             class="w-full py-2.5 rounded-xl text-sm font-semibold transition-all duration-300"
-            :class="poli.isAvailable
+            :class="poli.status === 'Buka' && poli.isAvailable
               ? 'bg-action hover:bg-action-hover text-white hover:shadow-md active:scale-[0.98]'
               : 'bg-gray-100 text-gray-400 cursor-not-allowed'"
           >
@@ -70,14 +71,37 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import { Clock } from 'lucide-vue-next'
 import SvgIcon from '../shared/SvgIcon.vue'
 import StatusChip from '../shared/StatusChip.vue'
 
+const router = useRouter()
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'
 
 const poliList = ref([])
 const loading = ref(true)
+
+const ambilAntrean = async (poli) => {
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/patient/doctor-schedules?poli_id=${poli.id}&day_of_week=${new Date().getDay()}`, { credentials: 'include' })
+    const result = await res.json()
+    const data = result?.data || []
+    if (data.length > 0) {
+      const first = data[0]
+      sessionStorage.setItem('selected_schedule_context', JSON.stringify({
+        doctor_id: first.doctor_id,
+        doctor_name: first.doctor_name,
+        poli_id: first.poli_id,
+        poli_name: first.poli_name,
+        schedules: first.schedules,
+      }))
+    }
+  } catch (_) {
+    // fallback: navigate without context
+  }
+  router.push('/ambil-antrean')
+}
 
 const fetchPoli = async () => {
   loading.value = true

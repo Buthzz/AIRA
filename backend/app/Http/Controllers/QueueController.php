@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Events\QueueUpdated;
+use App\Models\ActivityLog;
 use App\Models\DoctorSchedule;
 use App\Models\Patient;
 use App\Models\PatientScheduleSelection;
@@ -95,6 +96,12 @@ class QueueController extends Controller
             ]
         );
 
+        $this->logActivity(
+            'session_opened',
+            "Sesi antrean poli dibuka",
+            $request->user()?->id
+        );
+
         return response()->json([
             'message' => 'Sesi antrean poli berhasil dibuka.',
             'data' => $session->fresh(),
@@ -124,6 +131,12 @@ class QueueController extends Controller
             'is_open' => false,
             'closed_at' => now(),
         ]);
+
+        $this->logActivity(
+            'session_closed',
+            "Sesi antrean poli ditutup",
+            $request->user()?->id
+        );
 
         return response()->json([
             'message' => 'Sesi antrean poli berhasil ditutup.',
@@ -196,6 +209,12 @@ class QueueController extends Controller
             isPriority: (bool) ($validated['is_priority'] ?? false),
             priorityNote: $validated['priority_note'] ?? null,
             patientType: $patientType,
+        );
+
+        $this->logActivity(
+            'walkin_registered',
+            "Pasien {$validated['name']} didaftarkan walk-in ke {$selection->doctorSchedule?->poli?->name}",
+            $request->user()?->id
         );
 
         return response()->json([
@@ -284,6 +303,12 @@ class QueueController extends Controller
 
         event(new QueueUpdated($selection, 'qr_verified'));
 
+        $this->logActivity(
+            'qr_verified',
+            "QR Code diverifikasi untuk pasien {$selection->patient?->name} - {$selection->doctorSchedule?->poli?->name}",
+            $request->user()?->id
+        );
+
         return response()->json([
             'message' => 'QR Code valid dan kehadiran berhasil diverifikasi.',
             'data' => $this->transformQueueRow($selection),
@@ -350,6 +375,38 @@ class QueueController extends Controller
         return response()->json([
             'message' => 'Rekap antrean harian dokter berhasil diambil.',
             'data' => $data,
+        ]);
+    }
+
+    public function patientCancelQueue(Request $request, PatientScheduleSelection $selection)
+    {
+        $user = $request->user();
+        $patient = $user->patient;
+        if (! $patient || (int) $selection->patient_id !== (int) $patient->id) {
+            return response()->json(['message' => 'Akses ditolak. Anda hanya dapat membatalkan antrean Anda sendiri.'], 403);
+        }
+
+        if (in_array($selection->status, ['done', 'cancelled', 'skipped'], true)) {
+            return response()->json(['message' => 'Antrean sudah selesai atau sudah dibatalkan.'], 422);
+        }
+
+        $selection->update([
+            'status' => 'cancelled',
+            'finished_at' => now(),
+        ]);
+
+        $freshSelection = $selection->fresh(['patient:id,name,gender,date_of_birth', 'doctorSchedule.doctor:id,name', 'doctorSchedule.poli:id,name,code']);
+        event(new QueueUpdated($freshSelection, 'status_changed'));
+
+        $this->logActivity(
+            'queue_cancelled',
+            "Antrean dibatalkan untuk pasien {$freshSelection->patient?->name}",
+            $request->user()?->id
+        );
+
+        return response()->json([
+            'message' => 'Antrean berhasil dibatalkan.',
+            'data' => $this->transformQueueRow($freshSelection),
         ]);
     }
 
@@ -550,6 +607,12 @@ class QueueController extends Controller
 
         event(new QueueUpdated($called['row'], 'called_next'));
 
+        $this->logActivity(
+            'patient_called',
+            "Pasien {$called['row']->patient?->name} dipanggil di {$schedule->poli?->name}",
+            $request->user()?->id
+        );
+
         return response()->json([
             'message' => 'Pasien berikutnya berhasil dipanggil.',
             'data' => [
@@ -588,6 +651,12 @@ class QueueController extends Controller
         $selection->update($payload);
         $freshSelection = $selection->fresh(['patient:id,name,gender,date_of_birth', 'doctorSchedule.doctor:id,name', 'doctorSchedule.poli:id,name,code']);
         event(new QueueUpdated($freshSelection, 'status_changed'));
+
+        $this->logActivity(
+            'status_changed',
+            "Status antrean {$freshSelection->patient?->name} berubah menjadi {$next}",
+            $request->user()?->id
+        );
 
         return response()->json([
             'message' => 'Status antrean berhasil diperbarui.',
@@ -701,6 +770,18 @@ class QueueController extends Controller
             'phone' => $phone,
             'address' => $address,
         ]);
+    }
+
+    private function logActivity(string $action, string $description, ?int $userId = null): void
+    {
+        try {
+            ActivityLog::query()->create([
+                'user_id' => $userId,
+                'action' => $action,
+                'description' => $description,
+            ]);
+        } catch (\Throwable) {
+        }
     }
 
     private function ensureSessionIsOpen(int $poliId, string $appointmentDate): void

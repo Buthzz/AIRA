@@ -288,6 +288,7 @@ import {
 } from 'lucide-vue-next'
 import { getUserData } from '../../../utils/auth'
 import { api } from '../../../utils/api'
+import Swal from 'sweetalert2'
 
 const searchQuery = ref('')
 const activeCategory = ref('Semua')
@@ -384,7 +385,17 @@ const togglePublish = async (article) => {
 }
 
 const deleteArticle = async (id) => {
-  if (!confirm('Hapus artikel ini? Artikel yang sudah dihapus tidak bisa dikembalikan.')) return
+  const result = await Swal.fire({
+    title: 'Hapus Artikel?',
+    text: 'Artikel yang sudah dihapus tidak bisa dikembalikan.',
+    icon: 'warning',
+    showCancelButton: true,
+    confirmButtonColor: '#dc2626',
+    cancelButtonColor: '#6b7280',
+    confirmButtonText: 'Ya, Hapus',
+    cancelButtonText: 'Batal',
+  })
+  if (!result.isConfirmed) return
   try {
     await api.delete(`/admin/articles/${id}`)
     await fetchArticles()
