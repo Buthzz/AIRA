@@ -270,6 +270,7 @@ const submitForm = async () => {
     })
     showToast(`Pasien ${form.value.name} berhasil didaftarkan!`)
     resetForm()
+    await fetchData()
   } catch (e) {
     showToast('Gagal: ' + e.message)
   } finally {

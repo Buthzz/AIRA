@@ -339,6 +339,8 @@ class QueueController extends Controller
             'done' => (clone $query)->where('status', 'done')->count(),
             'cancelled' => (clone $query)->where('status', 'cancelled')->count(),
             'skipped' => (clone $query)->where('status', 'skipped')->count(),
+            'walk_in' => (clone $query)->where('registration_channel', 'walkin')->count(),
+            'online' => (clone $query)->where('registration_channel', 'online')->count(),
         ];
 
         return response()->json([
