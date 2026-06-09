@@ -11,9 +11,16 @@
         <h1 class="text-2xl font-bold text-dark">Laporan & Statistik</h1>
         <p class="text-sm text-gray-text mt-1">Ringkasan performa pelayanan bulan ini.</p>
       </div>
-      <div class="flex gap-2">
-        <button class="p-2.5 border border-light-border rounded-xl hover:bg-gray-50 transition-colors"><Download class="w-4 h-4 text-gray-text" /></button>
-        <button class="p-2.5 border border-light-border rounded-xl hover:bg-gray-50 transition-colors"><SlidersHorizontal class="w-4 h-4 text-gray-text" /></button>
+      <div class="flex items-center gap-3">
+        <div>
+          <select v-model="exportMonth" class="px-3 py-2 text-sm border border-light-border rounded-xl bg-white text-dark font-medium">
+            <option v-for="m in 12" :key="m" :value="m">{{ monthlyLabels[m - 1] }}</option>
+          </select>
+        </div>
+        <button @click="exportReport('xlsx')" class="flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-xl text-sm font-semibold hover:bg-primary-dark transition-colors shadow-md shadow-primary/20">
+          <Download class="w-4 h-4" />
+          Export Excel
+        </button>
       </div>
     </div>
 
@@ -100,8 +107,9 @@
 
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue'
-import { Download, SlidersHorizontal, CircleCheck, TrendingUp, UsersRound, Clock, Star } from 'lucide-vue-next'
+import { Download, CircleCheck, TrendingUp, UsersRound, Clock, Star } from 'lucide-vue-next'
 import { api } from '../../../utils/api'
+import Swal from 'sweetalert2'
 
 const chartData = ref(Array.from({ length: 12 }, (_, i) => ({ label: ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'][i], value: 0 })))
 const stats = ref({
@@ -127,6 +135,7 @@ const monthlyLabels = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Ok
 const thisYear = new Date().getFullYear()
 const selectedYear = ref(thisYear)
 const availableYears = Array.from({ length: 5 }, (_, i) => thisYear - i)
+const exportMonth = ref(new Date().getMonth() + 1)
 
 let pollInterval = null
 
@@ -187,6 +196,28 @@ const fetchRecap = async () => {
     }
   } catch (e) {
     console.error('Gagal fetch laporan dokter:', e)
+  }
+}
+
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || ''
+
+const exportReport = async (format) => {
+  try {
+    const params = new URLSearchParams({ format, month: exportMonth.value, year: selectedYear.value })
+    const response = await fetch(`${API_BASE_URL}/api/doctor/reports/export-monthly?${params}`, { credentials: 'include' })
+    if (response.ok) {
+      const blob = await response.blob()
+      const a = document.createElement('a')
+      a.href = URL.createObjectURL(blob)
+      const monthStr = String(exportMonth.value).padStart(2, '0')
+      a.download = `laporan-dokter-${selectedYear.value}-${monthStr}.xlsx`
+      a.click()
+    } else {
+      const err = await response.json().catch(() => ({}))
+      Swal.fire({ icon: 'error', title: 'Gagal Export', text: err.message || 'Terjadi kesalahan' })
+    }
+  } catch (e) {
+    Swal.fire({ icon: 'error', title: 'Gagal Export', text: e.message })
   }
 }
 

@@ -77,6 +77,7 @@ Route::prefix('doctor')->middleware(['auth', 'role:dokter'])->group(function () 
     Route::post('/queues/{selection}/examination', [ExaminationController::class, 'doctorSaveExamination']);
     Route::get('/queues/daily-recap', [QueueController::class, 'doctorDailyRecap']);
     Route::get('/stats', [DoctorReportController::class, 'stats']);
+    Route::get('/reports/export-monthly', [DoctorReportController::class, 'exportMonthly']);
     Route::get('/schedules', [DoctorScheduleController::class, 'doctorMySchedules']);
 });
 
