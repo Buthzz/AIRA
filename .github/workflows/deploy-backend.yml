@@ -41,7 +41,7 @@ jobs:
           script: |
             set -e
             echo "─────────────────────────────────────────"
-            echo "🚀 Deploy Backend — api.aira.zenx.my.id"
+            echo " Deploy Backend — api.aira.zenx.my.id"
             echo "─────────────────────────────────────────"
 
             SITE_DIR="$HOME/htdocs/api.aira.zenx.my.id"
