@@ -26,6 +26,7 @@ class QueueController extends Controller
             'poli_id' => ['nullable', 'integer', 'exists:polis,id'],
             'status' => ['nullable', 'string', 'in:registered,booked,called,in_progress,done,cancelled,skipped'],
             'search' => ['nullable', 'string', 'max:100'],
+            'registration_channel' => ['nullable', 'string', 'in:walkin,online'],
             'only_open_session' => ['nullable', 'boolean'],
         ]);
 
@@ -45,6 +46,7 @@ class QueueController extends Controller
             ->when(isset($validated['doctor_schedule_id']), fn ($q) => $q->where('doctor_schedule_id', $validated['doctor_schedule_id']))
             ->when(isset($validated['poli_id']), fn ($q) => $q->whereHas('doctorSchedule', fn ($sq) => $sq->where('poli_id', $validated['poli_id'])))
             ->when(isset($validated['status']), fn ($q) => $q->where('status', $validated['status']))
+            ->when(isset($validated['registration_channel']), fn ($q) => $q->where('registration_channel', $validated['registration_channel']))
             ->when(
                 ! empty($validated['only_open_session']),
                 fn ($q) => $q->whereHas('doctorSchedule', fn ($sq) => $sq->whereHas('poli', fn ($pq) => $pq->whereHas(
@@ -836,6 +838,7 @@ class QueueController extends Controller
             'is_priority' => (bool) $row->is_priority,
             'priority_note' => $row->priority_note,
             'registration_channel' => $row->registration_channel,
+            'created_at' => $row->created_at,
             'qr_token' => $row->qr_token,
             'qr_issued_at' => $row->qr_issued_at,
             'qr_verified_at' => $row->qr_verified_at,

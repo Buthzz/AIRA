@@ -222,9 +222,11 @@ const statsToday = ref({ total: 0, walkin: 0, online: 0 })
 
 const fetchData = async () => {
   try {
-    const [poliRes, statsRes] = await Promise.all([
+    const today = new Date().toISOString().split('T')[0]
+    const [poliRes, statsRes, queueRes] = await Promise.all([
       api.get('/api/polis'),
-      api.get('/api/queue/stats', { appointment_date: new Date().toISOString().split('T')[0] }).catch(() => ({ data: {} })),
+      api.get('/api/queue/stats', { appointment_date: today }).catch(() => ({ data: {} })),
+      api.get('/api/queue', { appointment_date: today, registration_channel: 'walkin' }).catch(() => ({ data: [] })),
     ])
     const poliData = poliRes?.data || poliRes?.poli || []
     poliList.value = poliData.map(p => ({ id: p.id, name: p.name }))
@@ -234,6 +236,21 @@ const fetchData = async () => {
       walkin: s.walk_in || s.walkin || 0,
       online: s.online || 0,
     }
+    const queues = queueRes?.data || queueRes || []
+    const avatarStyles = ['bg-primary/10 text-primary', 'bg-green-100 text-green-600', 'bg-amber-100 text-amber-600', 'bg-purple-100 text-purple-600', 'bg-teal-100 text-teal-600']
+    recentRegistrations.value = queues
+      .filter(q => q.registration_channel === 'walkin')
+      .sort((a, b) => new Date(b.created_at || b.id) - new Date(a.created_at || a.id))
+      .slice(0, 5)
+      .map((q, i) => ({
+        id: q.id,
+        name: q.patient?.name || 'Unknown',
+        poli: q.poli_name || '-',
+        time: q.created_at ? new Date(q.created_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '-',
+        jenis: q.patient_type === 'bpjs' ? 'BPJS' : (q.patient_type === 'umum' ? 'Umum' : 'Asuransi'),
+        initials: (q.patient?.name || '??').split(' ').map(s => s[0]).join('').slice(0, 2).toUpperCase(),
+        avatarBg: avatarStyles[i % avatarStyles.length],
+      }))
   } catch (e) {
     console.error('Gagal fetch data:', e)
   }
