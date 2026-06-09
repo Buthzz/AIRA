@@ -55,9 +55,8 @@
       <div class="lg:col-span-2 bg-white rounded-2xl border border-light-border shadow-sm p-6">
         <div class="flex items-center justify-between mb-5">
           <h3 class="text-lg font-bold text-dark">Tren Kunjungan Bulanan</h3>
-          <select class="px-3 py-1.5 text-sm border border-light-border rounded-lg bg-white text-dark font-medium">
-            <option>Tahun 2024</option>
-            <option>Tahun 2023</option>
+          <select v-model="selectedYear" @change="fetchRecap" class="px-3 py-1.5 text-sm border border-light-border rounded-lg bg-white text-dark font-medium">
+            <option v-for="y in availableYears" :key="y" :value="y">Tahun {{ y }}</option>
           </select>
         </div>
         <!-- Simple Bar Chart -->
@@ -100,7 +99,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { Download, SlidersHorizontal, CircleCheck, TrendingUp, UsersRound, Clock, Star } from 'lucide-vue-next'
 import { api } from '../../../utils/api'
 
@@ -125,29 +124,35 @@ const umumPercent = computed(() => {
 
 const monthlyLabels = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des']
 
+const thisYear = new Date().getFullYear()
+const selectedYear = ref(thisYear)
+const availableYears = Array.from({ length: 5 }, (_, i) => thisYear - i)
+
+let pollInterval = null
+
 const fetchRecap = async () => {
   try {
     const today = new Date().toISOString().split('T')[0]
     const thisMonth = new Date().getMonth() + 1
-    const thisYear = new Date().getFullYear()
-    const monthStart = new Date(thisYear, thisMonth - 1, 1).toISOString().split('T')[0]
-    const monthEnd = new Date(thisYear, thisMonth, 0).toISOString().split('T')[0]
 
-    const [statsRes, queueRes, monthlyRes] = await Promise.all([
+    const fromDate = new Date(selectedYear.value, 0, 1).toISOString().split('T')[0]
+    const toDate = new Date(selectedYear.value, 11, 31).toISOString().split('T')[0]
+
+    const [statsRes, queueRes, doctorStatsRes] = await Promise.all([
       api.get('/api/queue/stats', { appointment_date: today }).catch(() => ({ data: {} })),
       api.get('/api/queue', { appointment_date: today }).catch(() => ({ data: [] })),
-      api.get('/api/admin/stats/global', {
-        from_date: new Date(thisYear, 0, 1).toISOString().split('T')[0],
-        to_date: new Date(thisYear, 11, 31).toISOString().split('T')[0],
+      api.get('/api/doctor/stats', {
+        from_date: fromDate,
+        to_date: toDate,
       }).catch(() => ({ data: {} })),
     ])
     const s = statsRes?.data || {}
 
-    // monthly chart data (from yearly global stats)
-    const monthly = monthlyRes?.data || monthlyRes
+    const doctorStats = doctorStatsRes?.data || doctorStatsRes
+
     let monthCounts = Array(12).fill(0)
-    if (Array.isArray(monthly?.daily_trend)) {
-      monthly.daily_trend.forEach(d => {
+    if (Array.isArray(doctorStats?.daily_trend)) {
+      doctorStats.daily_trend.forEach(d => {
         if (d.appointment_date) {
           const m = new Date(d.appointment_date).getMonth()
           monthCounts[m] += (d.total || 0)
@@ -156,7 +161,7 @@ const fetchRecap = async () => {
       chartData.value = monthCounts.map((v, i) => ({ label: monthlyLabels[i], value: v }))
     }
 
-    // Calculate avg service time from queue data
+    // Calculate avg service time from today's queue data
     const queues = queueRes?.data || queueRes || []
     const doneQueues = queues.filter(q => q.status === 'done' && q.started_at && q.finished_at)
     let avgTime = 0
@@ -176,10 +181,10 @@ const fetchRecap = async () => {
       satisfaction: 4.8,
     }
 
-    // distribution from queue data - filter by patient_type
-    const bpjs = queues.filter(q => q.patient_type === 'bpjs').length
-    const umum = queues.length - bpjs
-    distribution.value = { bpjs, umum }
+    distribution.value = {
+      bpjs: doctorStats?.distribution?.bpjs || 0,
+      umum: doctorStats?.distribution?.umum || 0,
+    }
   } catch (e) {
     console.error('Gagal fetch laporan dokter:', e)
   }
@@ -187,5 +192,12 @@ const fetchRecap = async () => {
 
 const maxChartValue = (data) => Math.max(...data.map(d => d.value), 1)
 
-onMounted(fetchRecap)
+onMounted(() => {
+  fetchRecap()
+  pollInterval = setInterval(fetchRecap, 30000)
+})
+
+onUnmounted(() => {
+  if (pollInterval) clearInterval(pollInterval)
+})
 </script>

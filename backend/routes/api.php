@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\AdminReportController;
 use App\Http\Controllers\AdminUserController;
+use App\Http\Controllers\DoctorReportController;
 use App\Http\Controllers\DoctorScheduleController;
 use App\Http\Controllers\ExaminationController;
 use App\Http\Controllers\PoliController;
@@ -75,6 +76,7 @@ Route::prefix('doctor')->middleware(['auth', 'role:dokter'])->group(function () 
     Route::get('/queues/{selection}/detail', [ExaminationController::class, 'doctorQueueDetail']);
     Route::post('/queues/{selection}/examination', [ExaminationController::class, 'doctorSaveExamination']);
     Route::get('/queues/daily-recap', [QueueController::class, 'doctorDailyRecap']);
+    Route::get('/stats', [DoctorReportController::class, 'stats']);
     Route::get('/schedules', [DoctorScheduleController::class, 'doctorMySchedules']);
 });
 
