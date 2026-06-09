@@ -55,7 +55,7 @@ jobs:
               git clone https://${{ secrets.GH_PAT }}@github.com/Buthzz/AIRA.git "$SITE_DIR"
             fi
 
-            echo "⬇️  Pull kode terbaru dari main..."
+            echo "⬇  Pull kode terbaru dari main..."
             cd "$SITE_DIR"
             git fetch origin main
             git reset --hard origin/main
@@ -71,6 +71,12 @@ jobs:
 
             echo " Laravel: clear cache lama..."
             php artisan optimize:clear
+
+            # Copy .env jika belum ada
+            if [ ! -f ".env" ]; then
+              echo " Creating .env from .env.example..."
+              cp .env.example .env
+            fi
 
             # Generate APP_KEY jika belum ada
             if ! grep -q "APP_KEY=base64:" .env; then
@@ -103,7 +109,7 @@ jobs:
         run: |
           echo " Backend berhasil di-deploy ke https://api.example.com"
 
-      - name: ❌ Notifikasi gagal
+      - name:  Notifikasi gagal
         if: failure()
         run: |
-          echo "❌ Deploy backend GAGAL! Cek log workflow di atas."
+          echo " Deploy backend GAGAL! Cek log workflow di atas."
