@@ -711,7 +711,7 @@ class QueueController extends Controller
                 'patient_id' => $patientId,
                 'doctor_schedule_id' => $schedule->id,
                 'appointment_date' => $appointmentDate,
-                'queue_estimate' => null,
+                'queue_estimate' => $bookedCount + 1,
                 'is_priority' => $isPriority,
                 'priority_note' => $priorityNote,
                 'registration_channel' => $registrationChannel,
