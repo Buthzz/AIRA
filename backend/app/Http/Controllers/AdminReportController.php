@@ -44,10 +44,12 @@ class AdminReportController extends Controller
             ->get();
 
         $dailyTrend = (clone $baseQuery)
-            ->selectRaw('appointment_date, COUNT(*) as total')
+            ->selectRaw('DATE(appointment_date) as appointment_date, COUNT(*) as total')
             ->groupBy('appointment_date')
             ->orderBy('appointment_date')
-            ->get();
+            ->get()
+            ->map(fn ($d) => ['appointment_date' => (string) $d->appointment_date, 'total' => (int) $d->total])
+            ->values();
 
         $activeStaff = User::query()->where('is_active', true)->whereIn('role', ['admin', 'dokter', 'perawat'])->count();
 

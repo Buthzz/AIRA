@@ -315,10 +315,11 @@ const fetchReports = async () => {
             return { label: monthLabels[m] + ' ' + y, value: total }
           })
         } else {
-          visitChart.value = data.daily_trend.map(d => ({
-            label: d.appointment_date ? d.appointment_date.slice(5) : '-',
-            value: d.total || 0,
-          }))
+          visitChart.value = data.daily_trend.map(d => {
+            const parts = d.appointment_date ? d.appointment_date.split('-') : []
+            const label = parts.length >= 3 ? parts[2] + '/' + parts[1] : (d.appointment_date || '-')
+            return { label, value: d.total || 0 }
+          })
         }
       }
 
