@@ -4,9 +4,9 @@ name: Deploy Backend
 # Trigger: otomatis saat ada push ke branch main
 # yang menyentuh file di folder backend/
 #
-# Site    : https://api.aira.zenx.my.id
+# Site    : https://api.example.com
 # VPS User: deploy-user
-# Path    : /home/deploy-user/htdocs/api.aira.zenx.my.id
+# Path    : /home/deploy-user/htdocs/api.example.com
 # ─────────────────────────────────────────────────────────────
 on:
   push:
@@ -21,7 +21,7 @@ on:
 
 jobs:
   deploy:
-    name: Deploy Laravel ke api.aira.zenx.my.id
+    name: Deploy Laravel ke api.example.com
     runs-on: ubuntu-latest
 
     steps:
@@ -41,10 +41,10 @@ jobs:
           script: |
             set -e
             echo "─────────────────────────────────────────"
-            echo " Deploy Backend — api.aira.zenx.my.id"
+            echo " Deploy Backend — api.example.com"
             echo "─────────────────────────────────────────"
 
-            SITE_DIR="$HOME/htdocs/api.aira.zenx.my.id"
+            SITE_DIR="$HOME/htdocs/api.example.com"
 
             # Jika belum di-clone, clone dulu
             if [ ! -d "$SITE_DIR/.git" ]; then
