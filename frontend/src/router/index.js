@@ -212,7 +212,41 @@ const router = createRouter({
   routes,
   scrollBehavior(to, from, savedPosition) {
     if (to.hash) {
-      return { el: to.hash, behavior: 'smooth' }
+      // Cross-page hash navigation (misal dari /profil-rs ke /#lokasi):
+      // Sembunyikan konten dulu supaya user TIDAK lihat halaman dari atas.
+      // Setelah elemen ditemukan & scroll di-set, baru tampilkan lagi.
+      const isCrossPage = from.path !== to.path
+      if (isCrossPage) {
+        const app = document.getElementById('aria-app')
+        if (app) app.style.opacity = '0'
+      }
+
+      return new Promise((resolve) => {
+        const maxWait = 2000
+        const interval = 20
+        let waited = 0
+
+        const check = () => {
+          const el = document.querySelector(to.hash)
+          if (el) {
+            // Elemen ditemukan — loncat instant, lalu tampilkan kembali
+            resolve({ el: to.hash, behavior: 'instant' })
+            // Tampilkan kembali setelah browser selesai scroll
+            requestAnimationFrame(() => {
+              const app = document.getElementById('aria-app')
+              if (app) app.style.opacity = '1'
+            })
+          } else if (waited < maxWait) {
+            waited += interval
+            setTimeout(check, interval)
+          } else {
+            resolve({ top: 0 })
+            const app = document.getElementById('aria-app')
+            if (app) app.style.opacity = '1'
+          }
+        }
+        check()
+      })
     }
     // Selalu paksa scroll ke paling atas (halaman awal) pas ganti route / refresh
     return { top: 0 }
