@@ -61,7 +61,9 @@ class DoctorReportController extends Controller
             ->selectRaw('appointment_date, COUNT(*) as total')
             ->groupBy('appointment_date')
             ->orderBy('appointment_date')
-            ->get();
+            ->get()
+            ->map(fn ($d) => ['appointment_date' => Carbon::parse($d->appointment_date)->toDateString(), 'total' => (int) $d->total])
+            ->values();
 
         $bpjs = (clone $baseQuery)->where('patient_type', 'bpjs')->whereNotIn('status', ['cancelled', 'skipped'])->count();
         $umum = (clone $baseQuery)->where('patient_type', 'umum')->whereNotIn('status', ['cancelled', 'skipped'])->count();

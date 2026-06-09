@@ -212,7 +212,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import {
   UsersRound, Clock, Building2, TrendingUp, TrendingDown,
   FileText, Sheet, MoreVertical, Search, Eye,
@@ -395,7 +395,10 @@ const formatExtensions = { pdf: 'pdf', excel: 'xlsx', csv: 'csv' }
 const exportReport = async (format) => {
   try {
     const ext = formatExtensions[format] || format
-    const response = await fetch(`${API_BASE_URL}/api/admin/reports/export-monthly?format=${format}`, { credentials: 'include' })
+    const { from, to } = getDateRange(selectedPeriod.value)
+    const fromDate = new Date(from)
+    const params = new URLSearchParams({ format, month: String(fromDate.getMonth() + 1), year: String(fromDate.getFullYear()) })
+    const response = await fetch(`${API_BASE_URL}/api/admin/reports/export-monthly?${params}`, { credentials: 'include' })
     if (response.ok) {
       const blob = await response.blob()
       const a = document.createElement('a')
@@ -421,5 +424,9 @@ const closeMenus = (e) => {
 onMounted(() => {
   fetchReports()
   document.addEventListener('click', closeMenus)
+})
+
+onUnmounted(() => {
+  document.removeEventListener('click', closeMenus)
 })
 </script>

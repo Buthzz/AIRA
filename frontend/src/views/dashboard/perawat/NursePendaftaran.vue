@@ -53,7 +53,7 @@
               </div>
               <div>
                 <label class="block text-sm font-semibold text-dark mb-1.5">NIK <span class="text-error">*</span></label>
-                <input v-model="form.nik" type="text" placeholder="16 digit NIK" maxlength="16" class="w-full px-4 py-2.5 text-sm border border-light-border rounded-xl focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all" />
+                <input v-model="form.nik" type="text" placeholder="16 digit NIK" maxlength="16" pattern="\d{16}" title="NIK harus 16 digit angka" class="w-full px-4 py-2.5 text-sm border border-light-border rounded-xl focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all" />
               </div>
               <div>
                 <label class="block text-sm font-semibold text-dark mb-1.5">Tanggal Lahir <span class="text-error">*</span></label>
@@ -268,6 +268,10 @@ const showToast = (message) => {
 const submitForm = async () => {
   if (!form.value.name || !form.value.nik || !form.value.poli || !form.value.jenis || !form.value.keluhan) {
     showToast('Mohon lengkapi semua field yang wajib diisi (*)')
+    return
+  }
+  if (!/^\d{16}$/.test(form.value.nik)) {
+    showToast('NIK harus 16 digit angka')
     return
   }
   submitting.value = true
