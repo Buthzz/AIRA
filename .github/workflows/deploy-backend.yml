@@ -15,6 +15,7 @@ on:
     paths:
       - "backend/**"
       - ".github/workflows/deploy-backend.yml"
+# Trigger run for new domain and SSH key config
 
   # Tombol manual deploy dari tab Actions di GitHub
   workflow_dispatch:

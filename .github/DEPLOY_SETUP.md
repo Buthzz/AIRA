@@ -2,9 +2,9 @@
 
 | | Frontend | Backend |
 |---|---|---|
-| **URL** | https://aira.zenx.my.id | https://api.aira.zenx.my.id |
+| **URL** | https://aira.zenx.my.id | https://api.example.com |
 | **VPS User** | `zenx-aira` | `deploy-user` |
-| **Path di VPS** | `/home/zenx-aira/htdocs/aira.zenx.my.id` | `/home/deploy-user/htdocs/api.aira.zenx.my.id` |
+| **Path di VPS** | `/home/zenx-aira/htdocs/aira.zenx.my.id` | `/home/deploy-user/htdocs/api.example.com` |
 | **Doc Root CloudPanel** | `frontend/dist` | `backend/public` |
 | **SSH Key Secret** | `FRONTEND_SSH_KEY` | `BACKEND_SSH_KEY` |
 
@@ -70,7 +70,7 @@ git clone https://github.com/Buthzz/AIRA.git .
 #### Backend
 ```bash
 sudo su - deploy-user
-cd ~/htdocs/api.aira.zenx.my.id
+cd ~/htdocs/api.example.com
 
 # Hapus file bawaan CloudPanel jika ada
 rm -rf * .htaccess 2>/dev/null
@@ -87,7 +87,7 @@ git clone https://github.com/Buthzz/AIRA.git .
 
 ```bash
 sudo su - deploy-user
-cd /home/deploy-user/htdocs/api.aira.zenx.my.id/backend
+cd /home/deploy-user/htdocs/api.example.com/backend
 cp .env.example .env
 
 # Edit .env untuk production
@@ -98,7 +98,7 @@ Ubah nilai berikut di `.env`:
 ```env
 APP_ENV=production
 APP_DEBUG=false
-APP_URL=https://api.aira.zenx.my.id
+APP_URL=https://api.example.com
 FRONTEND_URL=https://aira.zenx.my.id
 
 # Jika pakai SQLite (default):
@@ -131,7 +131,7 @@ Jika kamu ingin menjalankan migrasi database dan mengisi data demo (seed) secara
 
 ```bash
 # Masuk ke folder backend
-cd ~/htdocs/api.aira.zenx.my.id/backend
+cd ~/htdocs/api.example.com/backend
 
 # Jalankan migrasi database
 php artisan migrate --force
@@ -154,7 +154,7 @@ Buka: **https://github.com/Buthzz/AIRA** → **Settings** → **Secrets and vari
 | `VPS_PORT` | `22` (default SSH) |
 | `FRONTEND_SSH_KEY` | Isi private key `~/.ssh/github_actions` user **zenx-aira** |
 | `BACKEND_SSH_KEY` | Isi private key `~/.ssh/github_actions` user **deploy-user** |
-| `VITE_API_BASE_URL` | `https://api.aira.zenx.my.id` |
+| `VITE_API_BASE_URL` | `https://api.example.com` |
 
 > **Cara copy private key:** Isi dari `-----BEGIN OPENSSH PRIVATE KEY-----` sampai `-----END OPENSSH PRIVATE KEY-----` termasuk baris awal dan akhirnya.
 
@@ -172,8 +172,8 @@ Buka: **https://github.com/Buthzz/AIRA** → **Settings** → **Secrets and vari
    ```
 3. **Document Root** → ubah ke: `frontend/dist`
 
-#### Backend Site (api.aira.zenx.my.id)
-1. Buka CloudPanel → **Sites** → `api.aira.zenx.my.id`
+#### Backend Site (api.example.com)
+1. Buka CloudPanel → **Sites** → `api.example.com`
 2. **Document Root** → ubah ke: `backend/public`
 3. **PHP Version** → pilih **8.3**
 
