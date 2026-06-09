@@ -89,16 +89,17 @@
             <button @click="chartMenuOpen = !chartMenuOpen" class="p-1.5 rounded-lg hover:bg-gray-100 transition-colors">
               <MoreVertical class="w-4 h-4 text-gray-text" />
             </button>
-            <div v-if="chartMenuOpen" class="absolute right-0 top-full mt-1 bg-white border border-light-border rounded-xl shadow-lg z-20 py-1 min-w-40">
-              <button @click="setChartGrouping('daily'); chartMenuOpen = false" class="w-full text-left px-4 py-2 text-sm hover:bg-gray-50" :class="chartGroup === 'daily' ? 'text-primary font-semibold' : 'text-dark'">Tampilkan per Hari</button>
+            <div v-if="chartMenuOpen" class="absolute right-0 top-full mt-1 bg-white border border-light-border rounded-xl shadow-lg z-20 py-1 min-w-48">
+              <button @click="setChartGrouping('yearly'); chartMenuOpen = false" class="w-full text-left px-4 py-2 text-sm hover:bg-gray-50" :class="chartGroup === 'yearly' ? 'text-primary font-semibold' : 'text-dark'">Tampilkan per Tahun</button>
               <button @click="setChartGrouping('monthly'); chartMenuOpen = false" class="w-full text-left px-4 py-2 text-sm hover:bg-gray-50" :class="chartGroup === 'monthly' ? 'text-primary font-semibold' : 'text-dark'">Tampilkan per Bulan</button>
+              <button @click="setChartGrouping('daily'); chartMenuOpen = false" class="w-full text-left px-4 py-2 text-sm hover:bg-gray-50" :class="chartGroup === 'daily' ? 'text-primary font-semibold' : 'text-dark'">Tampilkan per Hari</button>
             </div>
           </div>
         </div>
         <div v-if="visitChart.length === 0" class="h-48 flex items-center justify-center text-sm text-gray-text">Belum ada data kunjungan</div>
         <div v-else class="overflow-x-auto pb-2">
           <div class="flex items-end justify-between gap-2" :style="{ minWidth: Math.max(visitChart.length * 32, 320) + 'px' }">
-            <div v-for="(bar, i) in visitChart" :key="i" class="flex-1 flex flex-col items-center gap-1.5" :style="{ minWidth: chartGroup === 'monthly' ? '48px' : '24px' }">
+            <div v-for="(bar, i) in visitChart" :key="i" class="flex-1 flex flex-col items-center gap-1.5" :style="{ minWidth: chartGroup === 'daily' ? '24px' : '56px' }">
               <div class="relative w-full group">
                 <div class="absolute -top-7 left-1/2 -translate-x-1/2 bg-dark text-white text-xs font-bold px-2 py-0.5 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap z-10">
                   {{ bar.value.toLocaleString() }}
@@ -231,7 +232,7 @@ const chartColors = ['bg-primary', 'bg-action', 'bg-amber-500', 'bg-blue-500', '
 const visitChart = ref([])
 const poliDistribution = ref([])
 const reports = ref([])
-const chartGroup = ref('daily')
+const chartGroup = ref('monthly')
 const chartMenuOpen = ref(false)
 const poliMenuOpen = ref(false)
 const showPoliNumbers = ref(false)
@@ -301,7 +302,16 @@ const fetchReports = async () => {
       }
 
       if (Array.isArray(data.daily_trend)) {
-        if (chartGroup.value === 'monthly') {
+        if (chartGroup.value === 'yearly') {
+          const yearBuckets = {}
+          data.daily_trend.forEach(d => {
+            if (d.appointment_date) {
+              const key = d.appointment_date.slice(0, 4)
+              yearBuckets[key] = (yearBuckets[key] || 0) + (d.total || 0)
+            }
+          })
+          visitChart.value = Object.entries(yearBuckets).map(([key, total]) => ({ label: key, value: total }))
+        } else if (chartGroup.value === 'monthly') {
           const monthBuckets = {}
           data.daily_trend.forEach(d => {
             if (d.appointment_date) {
