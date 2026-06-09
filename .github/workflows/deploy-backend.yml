@@ -101,7 +101,7 @@ jobs:
       - name: Notifikasi berhasil
         if: success()
         run: |
-          echo " Backend berhasil di-deploy ke https://api.aira.zenx.my.id"
+          echo " Backend berhasil di-deploy ke https://api.example.com"
 
       - name: ❌ Notifikasi gagal
         if: failure()
