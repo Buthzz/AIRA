@@ -82,27 +82,35 @@
     <!-- Charts Row -->
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
       <!-- Grafik Kunjungan Pasien -->
-      <div class="bg-white rounded-2xl border border-light-border shadow-sm p-6">
+      <div class="bg-white rounded-2xl border border-light-border shadow-sm p-6 overflow-hidden">
         <div class="flex items-center justify-between mb-5">
           <h3 class="text-lg font-bold text-dark">Grafik Kunjungan Pasien</h3>
-          <button class="p-1.5 rounded-lg hover:bg-gray-100 transition-colors">
-            <MoreVertical class="w-4 h-4 text-gray-text" />
-          </button>
+          <div class="relative">
+            <button @click="chartMenuOpen = !chartMenuOpen" class="p-1.5 rounded-lg hover:bg-gray-100 transition-colors">
+              <MoreVertical class="w-4 h-4 text-gray-text" />
+            </button>
+            <div v-if="chartMenuOpen" class="absolute right-0 top-full mt-1 bg-white border border-light-border rounded-xl shadow-lg z-20 py-1 min-w-40">
+              <button @click="setChartGrouping('daily'); chartMenuOpen = false" class="w-full text-left px-4 py-2 text-sm hover:bg-gray-50" :class="chartGroup === 'daily' ? 'text-primary font-semibold' : 'text-dark'">Tampilkan per Hari</button>
+              <button @click="setChartGrouping('monthly'); chartMenuOpen = false" class="w-full text-left px-4 py-2 text-sm hover:bg-gray-50" :class="chartGroup === 'monthly' ? 'text-primary font-semibold' : 'text-dark'">Tampilkan per Bulan</button>
+            </div>
+          </div>
         </div>
         <div v-if="visitChart.length === 0" class="h-48 flex items-center justify-center text-sm text-gray-text">Belum ada data kunjungan</div>
-        <div v-else class="h-48 flex items-end justify-between gap-2 px-1">
-          <div v-for="(bar, i) in visitChart" :key="i" class="flex-1 flex flex-col items-center gap-1.5">
-            <div class="relative w-full group">
-              <div class="absolute -top-7 left-1/2 -translate-x-1/2 bg-dark text-white text-xs font-bold px-2 py-0.5 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap z-10">
-                {{ bar.value.toLocaleString() }}
+        <div v-else class="overflow-x-auto pb-2">
+          <div class="flex items-end justify-between gap-2" :style="{ minWidth: Math.max(visitChart.length * 32, 320) + 'px' }">
+            <div v-for="(bar, i) in visitChart" :key="i" class="flex-1 flex flex-col items-center gap-1.5" :style="{ minWidth: chartGroup === 'monthly' ? '48px' : '24px' }">
+              <div class="relative w-full group">
+                <div class="absolute -top-7 left-1/2 -translate-x-1/2 bg-dark text-white text-xs font-bold px-2 py-0.5 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap z-10">
+                  {{ bar.value.toLocaleString() }}
+                </div>
+                <div 
+                  class="w-full rounded-t-md transition-all hover:opacity-80 cursor-pointer"
+                  :class="chartColors[i % chartColors.length]"
+                  :style="{ height: Math.max(8, bar.value / maxVisitValue * 160) + 'px' }"
+                ></div>
               </div>
-              <div 
-                class="w-full rounded-t-md transition-all hover:opacity-80 cursor-pointer"
-                :class="chartColors[i % chartColors.length]"
-                :style="{ height: Math.max(8, bar.value / Math.max(...visitChart.map(b => b.value), 1) * 160) + 'px' }"
-              ></div>
+              <span class="text-[10px] text-gray-text font-medium whitespace-nowrap">{{ bar.label }}</span>
             </div>
-            <span class="text-[10px] text-gray-text font-medium">{{ bar.label }}</span>
           </div>
         </div>
       </div>
@@ -111,15 +119,22 @@
       <div class="bg-white rounded-2xl border border-light-border shadow-sm p-6">
         <div class="flex items-center justify-between mb-5">
           <h3 class="text-lg font-bold text-dark">Distribusi Antrean per Poli</h3>
-          <button class="p-1.5 rounded-lg hover:bg-gray-100 transition-colors">
-            <MoreVertical class="w-4 h-4 text-gray-text" />
-          </button>
+          <div class="relative">
+            <button @click="poliMenuOpen = !poliMenuOpen" class="p-1.5 rounded-lg hover:bg-gray-100 transition-colors">
+              <MoreVertical class="w-4 h-4 text-gray-text" />
+            </button>
+            <div v-if="poliMenuOpen" class="absolute right-0 top-full mt-1 bg-white border border-light-border rounded-xl shadow-lg z-20 py-1 min-w-44">
+              <button @click="showPoliNumbers = !showPoliNumbers; poliMenuOpen = false" class="w-full text-left px-4 py-2 text-sm hover:bg-gray-50 text-dark">
+                {{ showPoliNumbers ? 'Sembunyikan Angka' : 'Tampilkan Angka' }}
+              </button>
+            </div>
+          </div>
         </div>
         <div class="space-y-4">
           <div v-for="(poli, i) in poliDistribution" :key="i">
             <div class="flex items-center justify-between text-sm mb-1.5">
               <span class="font-medium text-dark">{{ poli.name }}</span>
-              <span class="font-bold text-dark">{{ poli.percentage }}%</span>
+              <span class="font-bold text-dark">{{ showPoliNumbers ? poli.total.toLocaleString() + ' (' + poli.percentage + '%)' : poli.percentage + '%' }}</span>
             </div>
             <div class="w-full h-3 bg-gray-100 rounded-full overflow-hidden">
               <div 
@@ -216,6 +231,10 @@ const chartColors = ['bg-primary', 'bg-action', 'bg-amber-500', 'bg-blue-500', '
 const visitChart = ref([])
 const poliDistribution = ref([])
 const reports = ref([])
+const chartGroup = ref('daily')
+const chartMenuOpen = ref(false)
+const poliMenuOpen = ref(false)
+const showPoliNumbers = ref(false)
 
 const now = new Date()
 const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
@@ -250,6 +269,13 @@ const periodLabels = computed(() => {
   return { thisMonth, lastMonth }
 })
 
+const maxVisitValue = computed(() => Math.max(...visitChart.value.map(b => b.value), 1))
+
+const setChartGrouping = (mode) => {
+  chartGroup.value = mode
+  fetchReports()
+}
+
 const summary = ref({
   totalVisits: 0,
   avgWaitTime: 0,
@@ -275,10 +301,25 @@ const fetchReports = async () => {
       }
 
       if (Array.isArray(data.daily_trend)) {
-        visitChart.value = data.daily_trend.map(d => ({
-          label: d.appointment_date ? d.appointment_date.slice(5) : '-',
-          value: d.total || 0,
-        }))
+        if (chartGroup.value === 'monthly') {
+          const monthBuckets = {}
+          data.daily_trend.forEach(d => {
+            if (d.appointment_date) {
+              const key = d.appointment_date.slice(0, 7)
+              monthBuckets[key] = (monthBuckets[key] || 0) + (d.total || 0)
+            }
+          })
+          const monthLabels = { '01': 'Jan', '02': 'Feb', '03': 'Mar', '04': 'Apr', '05': 'Mei', '06': 'Jun', '07': 'Jul', '08': 'Agu', '09': 'Sep', '10': 'Okt', '11': 'Nov', '12': 'Des' }
+          visitChart.value = Object.entries(monthBuckets).map(([key, total]) => {
+            const [y, m] = key.split('-')
+            return { label: monthLabels[m] + ' ' + y, value: total }
+          })
+        } else {
+          visitChart.value = data.daily_trend.map(d => ({
+            label: d.appointment_date ? d.appointment_date.slice(5) : '-',
+            value: d.total || 0,
+          }))
+        }
       }
 
       if (Array.isArray(data.busiest_poli)) {
@@ -357,5 +398,15 @@ const exportReport = async (format) => {
   }
 }
 
-onMounted(fetchReports)
+const closeMenus = (e) => {
+  if (!e.target.closest('.relative')) {
+    chartMenuOpen.value = false
+    poliMenuOpen.value = false
+  }
+}
+
+onMounted(() => {
+  fetchReports()
+  document.addEventListener('click', closeMenus)
+})
 </script>
