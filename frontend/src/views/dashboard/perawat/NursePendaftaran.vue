@@ -236,7 +236,7 @@ const fetchData = async () => {
       walkin: s.walk_in || s.walkin || 0,
       online: s.online || 0,
     }
-    const queues = queueRes?.data || queueRes || []
+    const queues = Array.isArray(queueRes?.data) ? queueRes.data : (Array.isArray(queueRes) ? queueRes : [])
     const avatarStyles = ['bg-primary/10 text-primary', 'bg-green-100 text-green-600', 'bg-amber-100 text-amber-600', 'bg-purple-100 text-purple-600', 'bg-teal-100 text-teal-600']
     recentRegistrations.value = queues
       .filter(q => q.registration_channel === 'walkin')
