@@ -85,7 +85,7 @@ jobs:
               git clone https://${{ secrets.GH_PAT }}@github.com/Buthzz/AIRA.git "$SITE_DIR"
             fi
 
-            echo "⬇️  Pull kode terbaru dari main..."
+            echo "⬇  Pull kode terbaru dari main..."
             cd "$SITE_DIR"
             git fetch origin main
             git reset --hard origin/main
@@ -108,7 +108,7 @@ jobs:
         run: |
           echo " Frontend berhasil di-deploy ke https://aira.zenx.my.id"
 
-      - name: ❌ Notifikasi gagal
+      - name:  Notifikasi gagal
         if: failure()
         run: |
-          echo "❌ Deploy frontend GAGAL! Cek log workflow di atas."
+          echo " Deploy frontend GAGAL! Cek log workflow di atas."
