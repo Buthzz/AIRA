@@ -98,8 +98,8 @@
         </div>
         <div v-if="visitChart.length === 0" class="h-48 flex items-center justify-center text-sm text-gray-text">Belum ada data kunjungan</div>
         <div v-else class="overflow-x-auto pb-2">
-          <div class="flex items-end justify-between gap-2" :style="{ minWidth: Math.max(visitChart.length * 32, 320) + 'px' }">
-            <div v-for="(bar, i) in visitChart" :key="i" class="flex-1 flex flex-col items-center gap-1.5" :style="{ minWidth: chartGroup === 'daily' ? '24px' : '56px' }">
+          <div class="flex items-end justify-between gap-2" :style="{ minWidth: Math.max(visitChart.length * (chartGroup === 'daily' ? 60 : 70), 320) + 'px' }">
+            <div v-for="(bar, i) in visitChart" :key="i" class="flex-1 flex flex-col items-center gap-1.5" :style="{ minWidth: chartGroup === 'daily' ? '56px' : '64px' }">
               <div class="relative w-full group">
                 <div class="absolute -top-7 left-1/2 -translate-x-1/2 bg-dark text-white text-xs font-bold px-2 py-0.5 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap z-10">
                   {{ bar.value.toLocaleString() }}
@@ -326,8 +326,10 @@ const fetchReports = async () => {
           })
         } else {
           visitChart.value = data.daily_trend.map(d => {
-            const parts = d.appointment_date ? d.appointment_date.split('-') : []
-            const label = parts.length >= 3 ? parts[2] + '/' + parts[1] : (d.appointment_date || '-')
+            const raw = d.appointment_date || ''
+            const dateStr = raw.includes('T') ? raw.split('T')[0] : raw
+            const parts = dateStr.split('-')
+            const label = parts.length >= 3 ? parts[2] + '/' + parts[1] + '/' + parts[0] : dateStr
             return { label, value: d.total || 0 }
           })
         }
