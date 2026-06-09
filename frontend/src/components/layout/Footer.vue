@@ -80,7 +80,7 @@
       <!-- Bottom bar -->
       <div class="mt-10 pt-6 border-t border-white/15 text-center">
         <p class="text-white/50 text-xs">
-          © 2024 RS Umum Rahman Rahim. Kesembuhan Anda Adalah Prioritas Kami.
+          © 2026 RS Umum Rahman Rahim. Kesembuhan Anda Adalah Prioritas Kami.
         </p>
       </div>
     </div>
