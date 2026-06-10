@@ -88,7 +88,7 @@ jobs:
             php artisan migrate --force
 
             # Jalankan seeder
-            php artisan db:seed --force
+            # php artisan db:seed --force
 
             echo " Rebuild cache production..."
             php artisan config:cache
