@@ -31,6 +31,7 @@
 import { computed } from 'vue'
 import { Menu, Bell } from 'lucide-vue-next'
 import { getUserData } from '../../../utils/auth'
+import Swal from 'sweetalert2'
 
 defineProps({
   pageTitle: { type: String, required: true }
@@ -42,6 +43,6 @@ const doctorName = computed(() => 'dr. ' + (userData?.name?.replace(/^dr\.?\s*/i
 const doctorRole = computed(() => userData?.specialty || 'Dokter Umum')
 
 const showNotifications = () => {
-  alert('Tidak ada notifikasi baru untuk dokter saat ini.')
+  Swal.fire({ icon: 'info', title: 'Notifikasi', text: 'Tidak ada notifikasi baru untuk dokter saat ini.' })
 }
 </script>

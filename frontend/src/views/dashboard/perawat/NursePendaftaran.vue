@@ -100,16 +100,11 @@
                   <option value="">Pilih Jenis</option>
                   <option>BPJS</option>
                   <option>Umum</option>
-                  <option>Asuransi</option>
                 </select>
               </div>
               <div v-if="form.jenis === 'BPJS'">
                 <label class="block text-sm font-semibold text-dark mb-1.5">No. Kartu BPJS</label>
                 <input v-model="form.bpjsNo" type="text" placeholder="13 digit nomor BPJS" maxlength="13" class="w-full px-4 py-2.5 text-sm border border-light-border rounded-xl focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all" />
-              </div>
-              <div v-if="form.jenis === 'Asuransi'">
-                <label class="block text-sm font-semibold text-dark mb-1.5">Nama Asuransi</label>
-                <input v-model="form.insuranceName" type="text" placeholder="cth. Prudential, Allianz" class="w-full px-4 py-2.5 text-sm border border-light-border rounded-xl focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all" />
               </div>
               <div class="md:col-span-2">
                 <label class="block text-sm font-semibold text-dark mb-1.5">Keluhan <span class="text-error">*</span></label>
@@ -275,7 +270,7 @@ const submitForm = async () => {
     return
   }
   submitting.value = true
-  const jenisMap = { 'BPJS': 'bpjs', 'Umum': 'umum', 'Asuransi': 'umum' }
+  const jenisMap = { 'BPJS': 'bpjs', 'Umum': 'umum' }
   try {
     await api.post('/api/queue/walk-in/register', {
       name: form.value.name,

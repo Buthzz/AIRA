@@ -30,6 +30,7 @@
 import { computed } from 'vue'
 import { Menu, Bell } from 'lucide-vue-next'
 import { getUserData } from '../../../utils/auth'
+import Swal from 'sweetalert2'
 
 defineProps({
   pageTitle: { type: String, required: true }
@@ -44,6 +45,6 @@ const nurseName = computed(() => {
 const nurseRole = computed(() => userData?.role === 'perawat' ? 'Perawat Poli' : 'Perawat')
 
 const showNotifications = () => {
-  alert('Tidak ada notifikasi baru untuk perawat saat ini.')
+  Swal.fire({ icon: 'info', title: 'Notifikasi', text: 'Tidak ada notifikasi baru untuk perawat saat ini.' })
 }
 </script>

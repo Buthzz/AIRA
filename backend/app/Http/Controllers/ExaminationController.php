@@ -185,7 +185,7 @@ class ExaminationController extends Controller
                 'doctorSchedule.doctor:id,name',
                 'doctorSchedule.poli:id,name',
                 'screening',
-                'medicalRecord',
+                'medicalRecord.prescriptions',
             ])
             ->where('patient_id', $patient->id)
             ->where('status', 'done')
@@ -229,6 +229,22 @@ class ExaminationController extends Controller
         return response()->json([
             'message' => 'Riwayat kunjungan pasien berhasil diambil.',
             'data' => $history,
+        ]);
+    }
+
+    public function nurseQueueDetail(Request $request, PatientScheduleSelection $selection)
+    {
+        $selection->load([
+            'patient:id,name,nik,date_of_birth,gender,phone,address',
+            'doctorSchedule.doctor:id,name',
+            'doctorSchedule.poli:id,name,code',
+            'screening.nurse:id,name',
+            'medicalRecord.prescriptions',
+        ]);
+
+        return response()->json([
+            'message' => 'Detail pasien untuk perawat berhasil diambil.',
+            'data' => $selection,
         ]);
     }
 

@@ -251,8 +251,8 @@ const downloadTicket = () => {
   const queueNumber = `${prefix}-${String(Number(raw.queue_estimate || 0)).padStart(2, '0')}`
   const date = raw.appointment_date || '-'
   const startTime = String(raw.start_time || '').slice(0, 5)
-  const patientName = raw.patient?.name || raw.poli_name || '-'
-  const doctorName = raw.doctor_schedule?.doctor_name || '-'
+  const patientName = raw.patient_name || '-'
+  const doctorName = raw.doctor_name || '-'
   const win = window.open('', '_blank')
   if (!win) return
   win.document.write(`
@@ -315,15 +315,17 @@ const cancelQueue = async () => {
   })
   if (!result.isConfirmed) return
   try {
-    await fetch(`${API_BASE_URL}/api/patient/queues/${activeQueueRaw.value.id}/cancel`, {
+    const res = await fetch(`${API_BASE_URL}/api/patient/queues/${activeQueueRaw.value.id}/cancel`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       credentials: 'include',
     })
+    const body = await res.json().catch(() => ({}))
+    if (!res.ok) throw new Error(body?.message || 'Gagal membatalkan antrean.')
     showToast('Antrean berhasil dibatalkan.', 'success')
     activeQueueRaw.value = null
   } catch (e) {
-    showToast('Gagal membatalkan antrean.', 'error')
+    showToast('Gagal: ' + e.message, 'error')
   }
 }
 

@@ -106,6 +106,14 @@ class DoctorScheduleController extends Controller
             'is_active' => ['nullable', 'boolean'],
         ]);
 
+        $this->checkOverlap(
+            doctorId: $validated['doctor_id'],
+            dayOfWeek: $validated['day_of_week'],
+            startTime: $validated['start_time'],
+            endTime: $validated['end_time'],
+            excludeId: null,
+        );
+
         try {
             $schedule = DoctorSchedule::create([
                 ...$validated,
@@ -151,6 +159,17 @@ class DoctorScheduleController extends Controller
                 'message' => 'end_time harus lebih besar dari start_time.',
             ], 422);
         }
+
+        $targetDoctorId = (int) ($validated['doctor_id'] ?? $doctorSchedule->doctor_id);
+        $targetDay = (int) ($validated['day_of_week'] ?? $doctorSchedule->day_of_week);
+
+        $this->checkOverlap(
+            doctorId: $targetDoctorId,
+            dayOfWeek: $targetDay,
+            startTime: $nextStart,
+            endTime: $nextEnd,
+            excludeId: (int) $doctorSchedule->id,
+        );
 
         try {
             $doctorSchedule->update($validated);
@@ -294,15 +313,48 @@ class DoctorScheduleController extends Controller
         $patientId = (int) $patient->id;
 
         $selection = DB::transaction(function () use ($schedule, $appointmentDate, $patientId, $validated, $session) {
-            $existing = PatientScheduleSelection::query()
+            $existingAny = PatientScheduleSelection::query()
                 ->where('patient_id', $patientId)
                 ->where('doctor_schedule_id', $schedule->id)
                 ->whereDate('appointment_date', $appointmentDate->toDateString())
-                ->whereIn('status', ['registered', 'booked', 'called', 'in_progress'])
                 ->first();
 
-            if ($existing) {
-                return ['type' => 'exists', 'data' => $existing];
+            if ($existingAny) {
+                if (in_array($existingAny->status, ['registered', 'booked', 'called', 'in_progress'], true)) {
+                    return ['type' => 'exists', 'data' => $existingAny];
+                }
+
+                $bookedCount = PatientScheduleSelection::query()
+                    ->where('doctor_schedule_id', $schedule->id)
+                    ->whereDate('appointment_date', $appointmentDate->toDateString())
+                    ->whereIn('status', ['registered', 'booked', 'called', 'in_progress'])
+                    ->lockForUpdate()
+                    ->count();
+
+                $globalConfig = SystemConfig::query()->where('key', 'operational_settings')->first();
+                $globalDefaultQuota = (int) ($globalConfig?->value['default_quota_per_session'] ?? 30);
+                $quota = (int) ($session?->quota_override ?: $schedule->default_quota ?: $globalDefaultQuota);
+                if ($bookedCount >= $quota) {
+                    return ['type' => 'full', 'data' => null];
+                }
+
+                $queueEstimate = $bookedCount + 1;
+
+                $existingAny->update([
+                    'status' => 'registered',
+                    'queue_estimate' => $queueEstimate,
+                    'qr_token' => Str::upper(Str::random(40)),
+                    'qr_issued_at' => now(),
+                    'finished_at' => null,
+                    'is_priority' => (bool) ($validated['is_priority'] ?? false),
+                    'priority_note' => $validated['priority_note'] ?? null,
+                    'patient_type' => $validated['patient_type'] ?? 'umum',
+                ]);
+
+                $refreshed = $existingAny->fresh();
+                event(new QueueUpdated($refreshed, 'registered'));
+
+                return ['type' => 'reused', 'data' => $refreshed];
             }
 
             $bookedCount = PatientScheduleSelection::query()
@@ -319,12 +371,7 @@ class DoctorScheduleController extends Controller
                 return ['type' => 'full', 'data' => null];
             }
 
-            $queueEstimate = PatientScheduleSelection::query()
-                ->where('doctor_schedule_id', $schedule->id)
-                ->whereDate('appointment_date', $appointmentDate->toDateString())
-                ->whereIn('status', ['registered', 'booked', 'called', 'in_progress'])
-                ->lockForUpdate()
-                ->count() + 1;
+            $queueEstimate = $bookedCount + 1;
 
             $created = PatientScheduleSelection::query()->create([
                 'patient_id' => $patientId,
@@ -358,7 +405,7 @@ class DoctorScheduleController extends Controller
             ]);
         }
 
-        if ($selection['type'] === 'created') {
+        if ($selection['type'] === 'created' || $selection['type'] === 'reused') {
             try {
                 ActivityLog::query()->create([
                     'user_id' => $request->user()?->id,
@@ -447,12 +494,14 @@ class DoctorScheduleController extends Controller
             'data' => [
                 'id' => $activeQueue->id,
                 'patient_type' => $activeQueue->patient_type ?? 'umum',
+                'patient_name' => $activeQueue->patient?->name,
                 'status' => $activeQueue->status,
                 'appointment_date' => optional($activeQueue->appointment_date)->toDateString(),
                 'queue_estimate' => $queueNumber,
                 'queue_number' => $queueNumber > 0 ? ($activeQueue->patient_type === 'bpjs' ? 'B' : 'A').'-'.str_pad((string) $queueNumber, 3, '0', STR_PAD_LEFT) : null,
                 'current_number' => $currentNumber,
                 'current_queue_number' => $currentNumber > 0 ? ($activeQueue->patient_type === 'bpjs' ? 'B' : 'A').'-'.str_pad((string) $currentNumber, 3, '0', STR_PAD_LEFT) : null,
+                'qr_token' => $activeQueue->qr_token,
                 'doctor_schedule_id' => $activeQueue->doctor_schedule_id,
                 'doctor_name' => $doctorName,
                 'poli_name' => $poliName,
@@ -461,6 +510,34 @@ class DoctorScheduleController extends Controller
                 'created_at' => $activeQueue->created_at,
             ],
         ]);
+    }
+
+    private function checkOverlap(int $doctorId, int $dayOfWeek, string $startTime, string $endTime, ?int $excludeId): void
+    {
+        $overlap = DoctorSchedule::query()
+            ->where('doctor_id', $doctorId)
+            ->where('day_of_week', $dayOfWeek)
+            ->where('is_active', true)
+            ->when($excludeId, fn ($q) => $q->where('id', '!=', $excludeId))
+            ->where(function ($q) use ($startTime, $endTime) {
+                $q->where(function ($sub) use ($startTime) {
+                    $sub->where('start_time', '<', $startTime)
+                        ->where('end_time', '>', $startTime);
+                })->orWhere(function ($sub) use ($endTime) {
+                    $sub->where('start_time', '<', $endTime)
+                        ->where('end_time', '>', $endTime);
+                })->orWhere(function ($sub) use ($startTime, $endTime) {
+                    $sub->where('start_time', '>=', $startTime)
+                        ->where('end_time', '<=', $endTime);
+                });
+            })
+            ->exists();
+
+        if ($overlap) {
+            abort(response()->json([
+                'message' => 'Jadwal bentrok: dokter sudah memiliki jadwal aktif di hari yang sama dengan jam kerja yang bertabrakan, meskipun di poli berbeda.',
+            ], 422));
+        }
     }
 
     private function dayLabel(int $dayOfWeek): string

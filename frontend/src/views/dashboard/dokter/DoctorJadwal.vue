@@ -20,10 +20,11 @@
 
     <div class="bg-white rounded-2xl border border-light-border shadow-sm overflow-hidden">
       <div class="grid grid-cols-7 divide-x divide-light-border">
-        <div v-for="day in weekDays" :key="day.date" class="min-h-[240px]">
+        <div v-for="day in weekDays" :key="day.key" class="min-h-[240px]">
           <div class="text-center py-3 border-b border-light-border" :class="day.isToday ? 'bg-mint/40' : ''">
             <p class="text-xs font-bold uppercase" :class="day.isToday ? 'text-primary' : 'text-gray-text'">{{ day.dayName }}</p>
             <p class="text-2xl font-bold" :class="day.isToday ? 'text-primary' : 'text-dark'">{{ day.date }}</p>
+            <p class="text-[10px] text-gray-text mt-0.5">{{ day.dateFull }}</p>
             <span v-if="day.isToday" class="text-[10px] font-bold text-white bg-primary px-2 py-0.5 rounded-full">HARI INI</span>
           </div>
           <div class="p-2 space-y-2">
@@ -71,7 +72,6 @@ import { api, getUserData } from '../../../utils/api'
 
 const userData = getUserData()
 const schedules = ref([])
-const monthYear = ref(new Date().toLocaleDateString('id-ID', { month: 'long', year: 'numeric' }))
 const stats = ref({ total: 0, in_progress: 0, done: 0 })
 
 const userInitials = computed(() => {
@@ -80,6 +80,11 @@ const userInitials = computed(() => {
 })
 
 const dayNames = ['MIN', 'SEN', 'SEL', 'RAB', 'KAM', 'JUM', 'SAB']
+
+const monthYear = computed(() => {
+  const today = new Date()
+  return today.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })
+})
 
 const weekDays = computed(() => {
   const today = new Date()
@@ -90,10 +95,13 @@ const weekDays = computed(() => {
     const date = new Date(startOfWeek)
     date.setDate(startOfWeek.getDate() + i)
     const daySchedule = schedules.value.filter(s => s.day_of_week === i)
+    const dayNum = date.getDate()
 
     return {
+      key: i,
       dayName: dayNames[i],
-      date: date.getDate(),
+      date: dayNum,
+      dateFull: `${String(dayNum).padStart(2, '0')}-${String(date.getMonth() + 1).padStart(2, '0')}-${date.getFullYear()}`,
       isToday: i === today.getDay(),
       slots: daySchedule.map(s => ({
         shift: s.start_time < '12:00' ? 'PAGI' : 'SORE',

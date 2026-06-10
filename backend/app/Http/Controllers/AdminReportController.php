@@ -71,16 +71,26 @@ class AdminReportController extends Controller
         $validated = $request->validate([
             'month' => ['nullable', 'integer', 'between:1,12'],
             'year' => ['nullable', 'integer', 'between:2000,2100'],
+            'from_date' => ['nullable', 'date'],
+            'to_date' => ['nullable', 'date', 'after_or_equal:from_date'],
             'format' => ['nullable', 'string', 'in:csv,excel,pdf,json'],
         ]);
 
-        $month = (int) ($validated['month'] ?? now()->month);
-        $year = (int) ($validated['year'] ?? now()->year);
         $format = $validated['format'] ?? 'csv';
-        $from = now()->setDate($year, $month, 1)->startOfDay();
-        $to = (clone $from)->endOfMonth();
-        $periodLabel = $from->translatedFormat('F Y');
-        $baseFilename = 'laporan-antrean-'.$year.'-'.str_pad((string) $month, 2, '0', STR_PAD_LEFT);
+
+        if ($validated['from_date'] && $validated['to_date']) {
+            $from = Carbon::parse($validated['from_date'])->startOfDay();
+            $to = Carbon::parse($validated['to_date'])->endOfDay();
+            $periodLabel = $from->translatedFormat('d M Y').' - '.$to->translatedFormat('d M Y');
+            $baseFilename = 'laporan-antrean-'.$from->format('Ymd').'-'.$to->format('Ymd');
+        } else {
+            $month = (int) ($validated['month'] ?? now()->month);
+            $year = (int) ($validated['year'] ?? now()->year);
+            $from = now()->setDate($year, $month, 1)->startOfDay();
+            $to = (clone $from)->endOfMonth();
+            $periodLabel = $from->translatedFormat('F Y');
+            $baseFilename = 'laporan-antrean-'.$year.'-'.str_pad((string) $month, 2, '0', STR_PAD_LEFT);
+        }
 
         $rows = PatientScheduleSelection::query()
             ->with(['patient:id,name,nik', 'doctorSchedule.doctor:id,name', 'doctorSchedule.poli:id,name'])

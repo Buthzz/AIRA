@@ -37,6 +37,7 @@
 import { computed } from 'vue'
 import { Menu, Bell } from 'lucide-vue-next'
 import { getUserData } from '../../../utils/auth'
+import Swal from 'sweetalert2'
 
 defineProps({
   pageTitle: { type: String, required: true }
@@ -48,6 +49,6 @@ const adminName = computed(() => userData?.name || 'Administrator')
 const adminRole = computed(() => userData?.role === 'admin' ? 'Super Admin' : userData?.role || 'Admin')
 
 const showNotifications = () => {
-  alert('Tidak ada notifikasi sistem saat ini.')
+  Swal.fire({ icon: 'info', title: 'Notifikasi', text: 'Tidak ada notifikasi sistem saat ini.' })
 }
 </script>

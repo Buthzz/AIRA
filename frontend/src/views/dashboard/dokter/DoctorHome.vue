@@ -98,6 +98,40 @@
             <h4 class="text-sm font-bold text-dark mb-2">Plan (P)</h4>
             <textarea v-model="soap.plan" @input="handleSoapInput" rows="3" placeholder="Terapi dan tindakan..." class="w-full px-4 py-3 text-sm border border-light-border rounded-xl focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all resize-none bg-gray-50/50"></textarea>
           </div>
+          <div>
+            <h4 class="text-sm font-bold text-dark mb-2">Resep Obat</h4>
+            <div v-for="(rx, i) in prescriptions" :key="i" class="border border-light-border rounded-xl p-4 mb-3 space-y-3">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-gray-text">Obat #{{ i + 1 }}</span>
+                <button @click="prescriptions.splice(i, 1)" class="text-xs text-danger hover:underline">Hapus</button>
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div class="col-span-2">
+                  <label class="block text-xs font-medium text-dark mb-1">Nama Obat</label>
+                  <input v-model="rx.medicine_name" type="text" placeholder="cth: Paracetamol 500mg" class="w-full px-3 py-2 text-sm border border-light-border rounded-lg focus:border-primary outline-none" />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-dark mb-1">Dosis</label>
+                  <input v-model="rx.dosage" type="text" placeholder="cth: 1 tablet" class="w-full px-3 py-2 text-sm border border-light-border rounded-lg focus:border-primary outline-none" />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-dark mb-1">Frekuensi</label>
+                  <input v-model="rx.frequency" type="text" placeholder="cth: 3x sehari" class="w-full px-3 py-2 text-sm border border-light-border rounded-lg focus:border-primary outline-none" />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-dark mb-1">Durasi</label>
+                  <input v-model="rx.duration" type="text" placeholder="cth: 5 hari" class="w-full px-3 py-2 text-sm border border-light-border rounded-lg focus:border-primary outline-none" />
+                </div>
+                <div class="col-span-2">
+                  <label class="block text-xs font-medium text-dark mb-1">Catatan</label>
+                  <input v-model="rx.instructions" type="text" placeholder="cth: Sesudah makan" class="w-full px-3 py-2 text-sm border border-light-border rounded-lg focus:border-primary outline-none" />
+                </div>
+              </div>
+            </div>
+            <button @click="prescriptions.push({ medicine_name: '', dosage: '', frequency: '', duration: '', instructions: '' })" class="text-sm font-semibold text-primary hover:text-primary-dark transition-colors">
+              + Tambah Obat
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -124,11 +158,6 @@
               </div>
               <span v-if="q.status === 'in_progress' || q.status === 'called'" class="px-2.5 py-1 rounded-md text-[10px] font-bold border border-primary text-primary">Diperiksa</span>
               <span v-else-if="q.status === 'registered' || q.status === 'booked'" class="px-2.5 py-1 rounded-md text-[10px] font-bold border border-light-border text-gray-text">Menunggu</span>
-            </div>
-            <div v-if="(q.status === 'registered' || q.status === 'booked') && i === 1" class="flex gap-2 mt-3">
-              <button @click="callNext(q)" class="flex-1 flex items-center justify-center gap-1.5 py-2 bg-primary text-white rounded-lg text-xs font-semibold hover:bg-primary-dark transition-colors">
-                <Megaphone class="w-3.5 h-3.5" /> Panggil
-              </button>
             </div>
           </div>
         </div>
@@ -161,21 +190,22 @@
 
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue'
-import { Info, SlidersHorizontal, FileText, Megaphone } from 'lucide-vue-next'
+import { Info, SlidersHorizontal } from 'lucide-vue-next'
 import { api, getUserData } from '../../../utils/api'
 
 const userData = getUserData()
 const soap = ref({ subjective: '', objective: '', assessment: '', plan: '' })
+const prescriptions = ref([])
 const queueList = ref([])
 const currentPatient = ref(null)
 const submitting = ref(false)
 const selectedQueueId = ref(null)
 const toast = ref({ show: false, message: '' })
-const isEditing = ref(false)
+const currentPatientId = ref(null)
+const hasEdited = ref(false)
 
 const handleSoapInput = () => {
-  isEditing.value = true
-  setTimeout(() => { isEditing.value = false }, 5000)
+  hasEdited.value = true
 }
 
 const doctorName = computed(() => userData?.name || 'dr. Hendra')
@@ -206,7 +236,7 @@ const patientInitials = computed(() => {
   return currentPatient.value.name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase()
 })
 
-const fetchData = async () => {
+const fetchQueueList = async () => {
   try {
     const today = new Date().toISOString().split('T')[0]
     const [queueResult, scheduleResult] = await Promise.all([
@@ -233,45 +263,49 @@ const fetchData = async () => {
       scheduleId: q.doctor_schedule?.id,
       poliName: q.doctor_schedule?.poli_name,
     }))
-    const inProgress = queueList.value.find(q => q.status === 'in_progress' || q.status === 'called')
-    if (inProgress) {
-      selectedQueueId.value = inProgress.selectionId
-      try {
-        const detail = await api.get(`/api/doctor/queues/${inProgress.selectionId}/detail`)
-        const d = detail?.data || detail
-        currentPatient.value = {
-          id: d.id,
-          name: d.patient?.name || inProgress.name,
-          rm: d.patient?.nik || inProgress.rm,
-          jenis: d.patient_type === 'bpjs' ? 'BPJS' : 'Umum',
-          age: d.patient?.age ?? (d.patient?.date_of_birth ? new Date().getFullYear() - new Date(d.patient.date_of_birth).getFullYear() : '-'),
-          blood_pressure: d.screening?.blood_pressure || '-',
-          pulse: d.screening?.pulse || '-',
-          temperature: d.screening?.temperature_c ? String(d.screening.temperature_c) : '-',
-          spo2: d.screening?.oxygen_saturation ? String(d.screening.oxygen_saturation) : '-',
-        }
-        if (!isEditing.value) {
-          soap.value = {
-            subjective: d.medical_record?.subjective || '',
-            objective: d.medical_record?.objective || '',
-            assessment: d.medical_record?.assessment || '',
-            plan: d.medical_record?.plan || '',
-          }
-        }
-      } catch (_) {}
+    if (!currentPatient.value) {
+      const inProgress = queueList.value.find(q => q.status === 'in_progress' || q.status === 'called')
+      if (inProgress) {
+        selectedQueueId.value = inProgress.selectionId
+        await fetchPatientDetail(inProgress)
+      }
     }
   } catch (e) {
     console.error('Gagal fetch data dokter:', e)
   }
 }
 
-const callNext = async (q) => {
+const fetchPatientDetail = async (inProgress) => {
   try {
-    await api.post('/api/queue/call-next', { doctor_schedule_id: q.scheduleId })
-    showToast(`Memanggil ${q.name}...`)
-    await fetchData()
-  } catch (e) {
-    showToast(e.message)
+    const detail = await api.get(`/api/doctor/queues/${inProgress.selectionId}/detail`)
+    const d = detail?.data || detail
+    currentPatient.value = {
+      id: d.id,
+      name: d.patient?.name || inProgress.name,
+      rm: d.patient?.nik || inProgress.rm,
+      jenis: d.patient_type === 'bpjs' ? 'BPJS' : 'Umum',
+      age: d.patient?.age ?? (d.patient?.date_of_birth ? new Date().getFullYear() - new Date(d.patient.date_of_birth).getFullYear() : '-'),
+      blood_pressure: d.screening?.blood_pressure || '-',
+      pulse: d.screening?.pulse || '-',
+      temperature: d.screening?.temperature_c ? String(d.screening.temperature_c) : '-',
+      spo2: d.screening?.oxygen_saturation ? String(d.screening.oxygen_saturation) : '-',
+    }
+    currentPatientId.value = d.id
+    hasEdited.value = false
+    soap.value = {
+      subjective: d.medical_record?.subjective || '',
+      objective: d.medical_record?.objective || '',
+      assessment: d.medical_record?.assessment || '',
+      plan: d.medical_record?.plan || '',
+    }
+    const rxs = d.medical_record?.prescriptions || []
+    prescriptions.value = rxs.length > 0
+      ? rxs.map(r => ({ medicine_name: r.medicine_name, dosage: r.dosage || '', frequency: r.frequency || '', duration: r.duration || '', instructions: r.instructions || '' }))
+      : []
+  } catch (_) {
+    showToast('Tidak bisa memuat detail pasien. Periksa apakah pasien ini milik Anda.')
+    currentPatient.value = null
+    selectedQueueId.value = null
   }
 }
 
@@ -279,17 +313,24 @@ const submitExamination = async () => {
   if (!selectedQueueId.value) return
   submitting.value = true
   try {
-    await api.post(`/api/doctor/queues/${selectedQueueId.value}/examination`, {
+    const payload = {
       subjective: soap.value.subjective,
       objective: soap.value.objective,
       assessment: soap.value.assessment,
       plan: soap.value.plan,
-    })
+    }
+    const validRxs = prescriptions.value.filter(r => r.medicine_name.trim())
+    if (validRxs.length > 0) {
+      payload.prescriptions = validRxs
+    }
+    await api.post(`/api/doctor/queues/${selectedQueueId.value}/examination`, payload)
     showToast('Pemeriksaan berhasil disimpan!')
     soap.value = { subjective: '', objective: '', assessment: '', plan: '' }
+    prescriptions.value = []
+    hasEdited.value = false
     currentPatient.value = null
     selectedQueueId.value = null
-    await fetchData()
+    await fetchQueueList()
   } catch (e) {
     showToast('Gagal: ' + e.message)
   } finally {
@@ -305,8 +346,8 @@ const showToast = (message) => {
 }
 
 onMounted(() => {
-  fetchData()
-  pollTimer = setInterval(fetchData, 15000)
+  fetchQueueList()
+  pollTimer = setInterval(fetchQueueList, 15000)
 })
 onUnmounted(() => { if (pollTimer) clearInterval(pollTimer) })
 </script>

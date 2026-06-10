@@ -396,8 +396,7 @@ const exportReport = async (format) => {
   try {
     const ext = formatExtensions[format] || format
     const { from, to } = getDateRange(selectedPeriod.value)
-    const fromDate = new Date(from)
-    const params = new URLSearchParams({ format, month: String(fromDate.getMonth() + 1), year: String(fromDate.getFullYear()) })
+    const params = new URLSearchParams({ format, from_date: from, to_date: to })
     const response = await fetch(`${API_BASE_URL}/api/admin/reports/export-monthly?${params}`, { credentials: 'include' })
     if (response.ok) {
       const blob = await response.blob()

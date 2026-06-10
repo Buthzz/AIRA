@@ -109,9 +109,7 @@
               </td>
               <td class="px-5 py-4 text-center">
                 <div class="flex items-center justify-center gap-2">
-                  <button v-if="row.status === 'booked'" @click="callPatient(row)" class="px-4 py-1.5 bg-primary text-white rounded-lg text-xs font-semibold hover:bg-primary-dark transition-colors">Panggil</button>
-                  <button v-else-if="row.status === 'called'" @click="updateStatus(row, 'in_progress')" class="px-3 py-1.5 bg-action text-white rounded-lg text-xs font-semibold hover:bg-action-hover transition-colors">Proses</button>
-                  <button v-else-if="row.status === 'in_progress'" @click="updateStatus(row, 'done')" class="px-3 py-1.5 bg-green-600 text-white rounded-lg text-xs font-semibold hover:bg-green-700 transition-colors">Selesai</button>
+                  <button v-if="row.status === 'in_progress'" @click="$router.push('/dashboard/dokter')" class="px-3 py-1.5 bg-primary text-white rounded-lg text-xs font-semibold hover:bg-primary-dark transition-colors">Periksa</button>
                   <button v-else-if="row.status === 'done'" @click="openDetailModal(row)" class="p-1.5 rounded-lg hover:bg-gray-100 transition-colors" title="Lihat Diagnosa"><Eye class="w-4 h-4 text-gray-text" /></button>
                 </div>
               </td>
@@ -194,6 +192,14 @@
                 <p class="text-sm text-dark bg-gray-50 rounded-lg p-3 mt-1">{{ detailData.medical_record.plan || '-' }}</p>
               </div>
             </div>
+            <div v-if="detailData.medical_record.prescriptions?.length" class="mt-4">
+              <h4 class="text-sm font-bold text-dark mb-3">Resep Obat</h4>
+              <div class="flex flex-wrap gap-2">
+                <span v-for="p in detailData.medical_record.prescriptions" :key="p.id" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-sky-50 border border-sky-200 rounded-full text-xs font-medium text-sky-700">
+                  {{ p.medicine_name }} ({{ p.dosage }})
+                </span>
+              </div>
+            </div>
           </div>
         </div>
         <div v-else class="p-6 text-center text-gray-text">Memuat data...</div>
@@ -204,8 +210,9 @@
 
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue'
-import { Search, Plus, UsersRound, Hourglass, Stethoscope, CircleCheck, Eye, MoreVertical, ChevronLeft, ChevronRight, X } from 'lucide-vue-next'
+import { Search, Plus, UsersRound, Hourglass, Stethoscope, CircleCheck, Eye, ChevronLeft, ChevronRight, X } from 'lucide-vue-next'
 import { api } from '../../../utils/api'
+import Swal from 'sweetalert2'
 
 const searchQuery = ref('')
 const activeFilter = ref('Semua')
@@ -280,25 +287,6 @@ const paginatedQueue = computed(() => {
   const start = (currentPage.value - 1) * perPage
   return filteredQueue.value.slice(start, start + perPage)
 })
-
-const callPatient = async (row) => {
-  try {
-    await api.post('/api/queue/call-next', { doctor_schedule_id: row.scheduleId })
-    await fetchQueue()
-  } catch (e) {
-    alert('Gagal: ' + e.message)
-  }
-}
-
-const updateStatus = async (row, status) => {
-  try {
-    await api.post(`/api/queue/${row.id}/status`, { status })
-    await fetchQueue()
-  } catch (e) {
-    alert('Gagal: ' + e.message)
-  }
-}
-
 const showDetailModal = ref(false)
 const detailData = ref(null)
 
@@ -309,7 +297,7 @@ const openDetailModal = async (row) => {
     const result = await api.get(`/api/doctor/queues/${row.id}/detail`)
     detailData.value = result?.data || result
   } catch (e) {
-    alert('Gagal memuat detail: ' + e.message)
+    Swal.fire({ icon: 'error', title: 'Gagal', text: e.message })
     showDetailModal.value = false
   }
 }

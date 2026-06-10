@@ -172,6 +172,14 @@
                   </div>
                 </div>
               </div>
+              <div v-if="visit.medical_record?.prescriptions?.length" class="mt-2">
+                <p class="text-xs font-bold text-gray-text uppercase mb-2">Resep Obat</p>
+                <div class="flex flex-wrap gap-2">
+                  <span v-for="p in visit.medical_record.prescriptions" :key="p.id" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-sky-50 border border-sky-200 rounded-full text-xs font-medium text-sky-700">
+                    {{ p.medicine_name }} ({{ p.dosage }})
+                  </span>
+                </div>
+              </div>
             </div>
           </div>
         </div>

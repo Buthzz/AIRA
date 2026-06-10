@@ -21,10 +21,6 @@
           <Search class="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
           <input v-model="searchQuery" type="text" placeholder="Cari nama atau no antrean..." class="pl-10 pr-4 py-2.5 text-sm border border-light-border rounded-xl focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all bg-gray-50/50 w-64" />
         </div>
-        <button class="flex items-center gap-2 bg-primary text-white px-4 py-2.5 rounded-xl text-sm font-semibold hover:bg-primary-dark transition-colors shadow-md shadow-primary/20 active:scale-95">
-          <Megaphone class="w-4 h-4" />
-          Panggil Berikutnya
-        </button>
       </div>
     </div>
 
@@ -254,6 +250,14 @@
                 <p class="text-sm text-dark bg-gray-50 rounded-lg p-3 mt-1">{{ detailData.medical_record.plan || '-' }}</p>
               </div>
             </div>
+            <div v-if="detailData.medical_record.prescriptions?.length" class="mt-4">
+              <h4 class="text-sm font-bold text-dark mb-3">Resep Obat</h4>
+              <div class="flex flex-wrap gap-2">
+                <span v-for="p in detailData.medical_record.prescriptions" :key="p.id" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-sky-50 border border-sky-200 rounded-full text-xs font-medium text-sky-700">
+                  {{ p.medicine_name }} ({{ p.dosage }})
+                </span>
+              </div>
+            </div>
           </div>
         </div>
         <div v-else class="p-6 text-center text-gray-text">Memuat data...</div>
@@ -396,7 +400,7 @@ const openDetailModal = async (row) => {
   showDetailModal.value = true
   detailData.value = null
   try {
-    const result = await api.get(`/api/doctor/queues/${row.id}/detail`)
+    const result = await api.get(`/api/nurse/queues/${row.id}/detail`)
     detailData.value = result?.data || result
   } catch (e) {
     Swal.fire({ icon: 'error', title: 'Gagal', text: e.message })

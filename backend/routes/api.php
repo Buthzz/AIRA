@@ -64,6 +64,7 @@ Route::prefix('patient')->middleware(['auth', 'role:pasien'])->group(function ()
 
 Route::prefix('nurse')->middleware(['auth', 'role:perawat'])->group(function () {
     Route::post('/queues/{selection}/screening', [ExaminationController::class, 'nurseSaveScreening']);
+    Route::get('/queues/{selection}/detail', [ExaminationController::class, 'nurseQueueDetail']);
     Route::get('/staff', [NurseStaffController::class, 'index']);
     Route::post('/staff', [NurseStaffController::class, 'store']);
     Route::put('/staff/{nurseStaff}', [NurseStaffController::class, 'update']);
@@ -89,8 +90,8 @@ Route::prefix('pharmacy')->middleware(['auth', 'role:admin,perawat'])->group(fun
 Route::prefix('queue')->group(function () {
     Route::get('/display/board', [QueueController::class, 'displayBoard']);
     Route::get('/display/tv', [QueueController::class, 'displayTv']);
-    Route::get('/', [QueueController::class, 'index']);
-    Route::get('/stats', [QueueController::class, 'stats']);
+    Route::get('/', [QueueController::class, 'index'])->middleware('auth');
+    Route::get('/stats', [QueueController::class, 'stats'])->middleware('auth');
     Route::post('/session/open', [QueueController::class, 'openSession'])->middleware(['auth', 'role:admin,perawat']);
     Route::post('/session/close', [QueueController::class, 'closeSession'])->middleware(['auth', 'role:admin,perawat']);
     Route::post('/walk-in/register', [QueueController::class, 'registerWalkIn'])->middleware(['auth', 'role:admin,perawat']);

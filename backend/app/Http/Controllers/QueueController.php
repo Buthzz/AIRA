@@ -678,15 +678,54 @@ class QueueController extends Controller
         string $patientType = 'umum',
     ): PatientScheduleSelection {
         return DB::transaction(function () use ($schedule, $appointmentDate, $patientId, $registrationChannel, $isPriority, $priorityNote, $patientType) {
-            $existing = PatientScheduleSelection::query()
+            $existingAny = PatientScheduleSelection::query()
                 ->where('patient_id', $patientId)
                 ->where('doctor_schedule_id', $schedule->id)
                 ->whereDate('appointment_date', $appointmentDate)
-                ->whereIn('status', ['registered', 'booked', 'called', 'in_progress'])
                 ->first();
 
-            if ($existing) {
-                return $existing;
+            if ($existingAny) {
+                if (in_array($existingAny->status, ['registered', 'booked', 'called', 'in_progress'], true)) {
+                    return $existingAny;
+                }
+
+                $bookedCount = PatientScheduleSelection::query()
+                    ->where('doctor_schedule_id', $schedule->id)
+                    ->whereDate('appointment_date', $appointmentDate)
+                    ->whereIn('status', ['registered', 'booked', 'called', 'in_progress'])
+                    ->lockForUpdate()
+                    ->count();
+
+                $sessionQuota = PoliQueueSession::query()
+                    ->where('poli_id', $schedule->poli_id)
+                    ->whereDate('queue_date', $appointmentDate)
+                    ->value('quota_override');
+
+                $globalConfig = SystemConfig::query()->where('key', 'operational_settings')->first();
+                $globalDefaultQuota = (int) ($globalConfig?->value['default_quota_per_session'] ?? 30);
+                $quota = (int) ($sessionQuota ?: $schedule->default_quota ?: $globalDefaultQuota);
+
+                if ($bookedCount >= $quota) {
+                    throw new HttpResponseException(response()->json([
+                        'message' => 'Kuota jadwal pada tanggal tersebut sudah penuh.',
+                    ], 409));
+                }
+
+                $existingAny->update([
+                    'status' => 'registered',
+                    'queue_estimate' => $bookedCount + 1,
+                    'qr_token' => Str::upper(Str::random(40)),
+                    'qr_issued_at' => now(),
+                    'finished_at' => null,
+                    'is_priority' => $isPriority,
+                    'priority_note' => $priorityNote,
+                    'patient_type' => $patientType,
+                ]);
+
+                $refreshed = $existingAny->fresh();
+                event(new QueueUpdated($refreshed, 'registered'));
+
+                return $refreshed;
             }
 
             $sessionQuota = PoliQueueSession::query()
