@@ -15,7 +15,7 @@ on:
     paths:
       - "backend/**"
       - ".github/workflows/deploy-backend.yml"
-# Trigger run for new domain and SSH key config
+  # Trigger run for new domain and SSH key config
 
   # Tombol manual deploy dari tab Actions di GitHub
   workflow_dispatch:
@@ -87,8 +87,8 @@ jobs:
             echo "  Jalankan database migration..."
             php artisan migrate --force
 
-            # Jalankan seeder (opsional, hapus tanda # jika ingin otomatis seed data setiap push)
-            # php artisan db:seed --force
+            # Jalankan seeder
+            php artisan db:seed --force
 
             echo " Rebuild cache production..."
             php artisan config:cache
@@ -109,7 +109,7 @@ jobs:
         run: |
           echo " Backend berhasil di-deploy ke https://api.example.com"
 
-      - name:  Notifikasi gagal
+      - name: Notifikasi gagal
         if: failure()
         run: |
           echo " Deploy backend GAGAL! Cek log workflow di atas."
