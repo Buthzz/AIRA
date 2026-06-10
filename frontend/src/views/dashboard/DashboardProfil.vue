@@ -100,18 +100,14 @@
       </form>
     </div>
 
-    <!-- Local Toast -->
-    <div v-if="toast.show" class="fixed top-20 right-6 z-50 bg-dark text-white px-5 py-3.5 rounded-xl shadow-xl flex items-center gap-3 transition-all">
-      <component :is="toast.icon" class="w-5 h-5 text-action" />
-      <p class="text-sm font-medium">{{ toast.message }}</p>
-    </div>
   </div>
 </template>
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import { Camera, Save, ShieldCheck, CheckCircle2, AlertCircle } from 'lucide-vue-next'
+import { Camera, Save, ShieldCheck } from 'lucide-vue-next'
 import { api, getUserData, getPatientData } from '../../utils/api'
+import Swal from 'sweetalert2'
 
 const userData = getUserData()
 const patientData = getPatientData()
@@ -126,19 +122,7 @@ const userProfile = ref({
 })
 
 const passwords = ref({ current: '', new: '', confirm: '' })
-const toast = ref({ show: false, message: '', icon: null })
-let toastTimeout = null
 const saving = ref(false)
-
-const showToast = (message, type = 'success') => {
-  toast.value = {
-    show: true,
-    message,
-    icon: type === 'success' ? CheckCircle2 : AlertCircle
-  }
-  if (toastTimeout) clearTimeout(toastTimeout)
-  toastTimeout = setTimeout(() => { toast.value.show = false }, 3000)
-}
 
 const saveProfile = async () => {
   saving.value = true
@@ -149,9 +133,9 @@ const saveProfile = async () => {
       address: userProfile.value.address,
       date_of_birth: userProfile.value.dob,
     })
-    showToast('Data profil berhasil diperbarui!', 'success')
+    Swal.fire({ icon: 'success', title: 'Berhasil', text: 'Data profil berhasil diperbarui!', timer: 2000, showConfirmButton: false })
   } catch (e) {
-    showToast('Gagal menyimpan: ' + e.message, 'error')
+    Swal.fire({ icon: 'error', title: 'Gagal', text: 'Gagal menyimpan: ' + e.message })
   } finally {
     saving.value = false
   }
@@ -170,11 +154,11 @@ const resetProfile = () => {
 
 const updatePassword = async () => {
   if (passwords.value.new !== passwords.value.confirm) {
-    showToast('Konfirmasi kata sandi baru tidak cocok!', 'error')
+    Swal.fire({ icon: 'error', title: 'Validasi', text: 'Konfirmasi kata sandi baru tidak cocok!' })
     return
   }
   if (!passwords.value.current || !passwords.value.new) {
-    showToast('Mohon lengkapi form kata sandi!', 'error')
+    Swal.fire({ icon: 'error', title: 'Validasi', text: 'Mohon lengkapi form kata sandi!' })
     return
   }
   try {
@@ -182,10 +166,10 @@ const updatePassword = async () => {
       current_password: passwords.value.current,
       new_password: passwords.value.new,
     })
-    showToast('Kata sandi berhasil diperbarui!', 'success')
+    Swal.fire({ icon: 'success', title: 'Berhasil', text: 'Kata sandi berhasil diperbarui!', timer: 2000, showConfirmButton: false })
     passwords.value = { current: '', new: '', confirm: '' }
   } catch (e) {
-    showToast('Gagal: ' + e.message, 'error')
+    Swal.fire({ icon: 'error', title: 'Gagal', text: e.message })
   }
 }
 </script>

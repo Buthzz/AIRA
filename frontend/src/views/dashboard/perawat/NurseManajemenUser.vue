@@ -9,18 +9,6 @@
 -->
 <template>
   <div class="space-y-6">
-    <!-- Toast Notification -->
-    <Teleport to="body">
-      <transition name="toast">
-        <div v-if="toast.show" class="fixed top-24 right-4 z-[100] max-w-sm w-[calc(100%-2rem)] rounded-xl shadow-lg p-4" :class="toast.type === 'error' ? 'bg-red-50 border border-red-200 text-red-700' : 'bg-green-50 border border-green-200 text-green-700'" role="alert">
-          <div class="flex items-start justify-between gap-3">
-            <p class="text-sm font-medium leading-relaxed">{{ toast.message }}</p>
-            <button type="button" class="text-lg leading-none hover:opacity-70" @click="toast.show = false">&times;</button>
-          </div>
-        </div>
-      </transition>
-    </Teleport>
-
     <!-- Page Header -->
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
       <div>
@@ -257,7 +245,6 @@ const openMenuId = ref(null)
 const showAddModal = ref(false)
 const editingStaff = ref(null)
 const loading = ref(false)
-const toast = ref({ show: false, message: '', type: 'success' })
 const form = ref({ name: '', nip: '', jabatan: '', unit: '', shift: '' })
 
 const staff = ref([])
@@ -301,11 +288,6 @@ const shiftClass = (s) => {
   }
 }
 
-const showToast = (message, type = 'success') => {
-  toast.value = { show: true, message, type }
-  setTimeout(() => { toast.value.show = false }, 3000)
-}
-
 const toggleMenu = (id) => { openMenuId.value = openMenuId.value === id ? null : id }
 const closeModal = () => { showAddModal.value = false; editingStaff.value = null; form.value = { name: '', nip: '', jabatan: '', unit: '', shift: '' } }
 const editStaff = (s) => { editingStaff.value = s; form.value = { name: s.name, nip: s.nip, jabatan: s.jabatan, unit: s.unit, shift: s.shift }; openMenuId.value = null; showAddModal.value = true }
@@ -316,7 +298,7 @@ const fetchStaff = async () => {
     const result = await api.get('/api/nurse/staff')
     staff.value = result?.data || []
   } catch {
-    showToast('Gagal memuat data perawat.', 'error')
+    Swal.fire({ icon: 'error', title: 'Gagal', text: 'Gagal memuat data perawat.' })
   } finally {
     loading.value = false
   }
@@ -349,9 +331,9 @@ const saveStaff = async () => {
     }
     await fetchStaff()
     closeModal()
-    showToast(editingStaff.value ? 'Perawat diperbarui.' : 'Perawat ditambahkan.')
+    Swal.fire({ icon: 'success', title: 'Berhasil', text: editingStaff.value ? 'Perawat diperbarui.' : 'Perawat ditambahkan.', timer: 2000, showConfirmButton: false })
   } catch (error) {
-    showToast(error.message || 'Gagal menyimpan perawat.', 'error')
+    Swal.fire({ icon: 'error', title: 'Gagal', text: error.message || 'Gagal menyimpan perawat.' })
   }
 }
 
@@ -371,9 +353,9 @@ const deleteStaff = async (id) => {
     await api.delete(`/api/nurse/staff/${id}`)
     await fetchStaff()
     openMenuId.value = null
-    showToast('Perawat berhasil dihapus.')
+    Swal.fire({ icon: 'success', title: 'Berhasil', text: 'Perawat berhasil dihapus.', timer: 2000, showConfirmButton: false })
   } catch (error) {
-    showToast(error.message || 'Gagal menghapus perawat.', 'error')
+    Swal.fire({ icon: 'error', title: 'Gagal', text: error.message || 'Gagal menghapus perawat.' })
   }
 }
 
@@ -382,7 +364,4 @@ onMounted(() => { fetchStaff(); document.addEventListener('keydown', handleEscap
 onUnmounted(() => document.removeEventListener('keydown', handleEscape))
 </script>
 
-<style scoped>
-.toast-enter-active, .toast-leave-active { transition: all 0.25s ease; }
-.toast-enter-from, .toast-leave-to { opacity: 0; transform: translateY(-10px); }
-</style>
+

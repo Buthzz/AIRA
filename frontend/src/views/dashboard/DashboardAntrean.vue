@@ -118,14 +118,6 @@
         </p>
       </div>
     </div>
-    <!-- Local Toast -->
-    <div
-      v-if="toast.show"
-      class="fixed top-20 right-6 z-50 bg-dark text-white px-5 py-3.5 rounded-xl shadow-xl flex items-center gap-3 transition-all"
-    >
-      <component :is="toast.icon" class="w-5 h-5 text-action" />
-      <p class="text-sm font-medium">{{ toast.message }}</p>
-    </div>
   </div>
 </template>
 
@@ -137,15 +129,13 @@
  * Animasi dan styling menggunakan Tailwind CSS.
  */
 
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import {
   Stethoscope,
   QrCode,
   Download,
   XCircle,
   Info,
-  CheckCircle2,
-  AlertCircle,
 } from 'lucide-vue-next';
 import QRCode from 'qrcode'
 import Swal from 'sweetalert2'
@@ -177,24 +167,6 @@ const activeQueue = computed(() => {
     date,
   };
 });
-
-// State UI untuk menampilkan notifikasi toast kecil di sudut kanan atas
-const toast = ref({ show: false, message: '', icon: null });
-let toastTimeout = null;
-
-// Fungsi helper buat nampilin Toast notifikasi dengan durasi 3 detik
-// type bisa 'success' atau 'error'
-const showToast = (message, type = 'success') => {
-  toast.value = {
-    show: true,
-    message,
-    icon: type === 'success' ? CheckCircle2 : AlertCircle,
-  };
-  if (toastTimeout) clearTimeout(toastTimeout);
-  toastTimeout = setTimeout(() => {
-    toast.value.show = false;
-  }, 3000);
-};
 
 const fetchJson = async (url, options = {}) => {
   const response = await fetch(url, {
@@ -241,10 +213,9 @@ const loadActiveQueue = async () => {
 
 const downloadTicket = () => {
   if (!activeQueueRaw.value?.id) {
-    showToast('Data antrean tidak ditemukan.', 'error')
+    Swal.fire({ icon: 'error', title: 'Gagal', text: 'Data antrean tidak ditemukan.' })
     return
   }
-  showToast('Mengunduh tiket antrean digital...', 'success')
   const raw = activeQueueRaw.value
   const qrImg = qrDataUrl.value || ''
   const prefix = raw.patient_type === 'bpjs' ? 'B' : 'A'
@@ -322,10 +293,9 @@ const cancelQueue = async () => {
     })
     const body = await res.json().catch(() => ({}))
     if (!res.ok) throw new Error(body?.message || 'Gagal membatalkan antrean.')
-    showToast('Antrean berhasil dibatalkan.', 'success')
     activeQueueRaw.value = null
   } catch (e) {
-    showToast('Gagal: ' + e.message, 'error')
+    Swal.fire({ icon: 'error', title: 'Gagal', text: e.message })
   }
 }
 

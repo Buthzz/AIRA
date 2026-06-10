@@ -149,8 +149,14 @@
       </div>
     </div>
 
+    <!-- Loading State -->
+    <div v-if="loading" class="bg-white rounded-2xl border border-light-border shadow-sm p-12 text-center">
+      <div class="w-8 h-8 border-4 border-primary/30 border-t-primary rounded-full animate-spin mx-auto mb-4"></div>
+      <p class="text-sm text-gray-text">Memuat laporan...</p>
+    </div>
+
     <!-- Tabel Laporan Harian -->
-    <div class="bg-white rounded-2xl border border-light-border shadow-sm overflow-hidden">
+    <div v-else class="bg-white rounded-2xl border border-light-border shadow-sm overflow-hidden">
       <div class="p-5 border-b border-light-border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <h3 class="text-lg font-bold text-dark">Tabel Laporan Harian</h3>
         <div class="relative">
@@ -214,7 +220,7 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import {
-  UsersRound, Clock, Building2, TrendingUp, TrendingDown,
+  UsersRound, Clock, Building2,
   FileText, Sheet, MoreVertical, Search, Eye,
   ChevronLeft, ChevronRight
 } from 'lucide-vue-next'
@@ -346,32 +352,23 @@ const fetchReports = async () => {
         }))
       }
     }
-    // Fetch reports for all months in the selected period
-    const fromDate = new Date(from)
-    const toDate = new Date(to)
-    let allReports = []
-    for (let y = fromDate.getFullYear(); y <= toDate.getFullYear(); y++) {
-      const startM = y === fromDate.getFullYear() ? fromDate.getMonth() + 1 : 1
-      const endM = y === toDate.getFullYear() ? toDate.getMonth() + 1 : 12
-      for (let m = startM; m <= endM; m++) {
-        try {
-          const r = await api.get('/api/admin/reports/export-monthly', { format: 'json', month: m, year: y })
-          if (r?.data) {
-            allReports = allReports.concat(r.data)
-          }
-        } catch (e) { /* skip */ }
-      }
+    // Fetch laporan harian dengan range dari export-monthly endpoint
+    try {
+      const reportRes = await api.get('/api/admin/reports/export-monthly', { format: 'json', from_date: from, to_date: to })
+      const reportData = reportRes?.data || []
+      reports.value = reportData.map((r, i) => ({
+        id: i + 1,
+        date: r.date || '-',
+        poli: r.poli || '-',
+        totalPatients: r.total_patients || 0,
+        avgWait: r.avg_wait || 0,
+        status: r.status || 'Optimal',
+      }))
+    } catch (e) {
+      Swal.fire({ icon: 'error', title: 'Gagal', text: 'Gagal memuat laporan harian: ' + e.message })
     }
-    reports.value = allReports.map((r, i) => ({
-      id: i + 1,
-      date: r.date || '-',
-      poli: r.poli || '-',
-      totalPatients: r.total_patients || 0,
-      avgWait: r.avg_wait || 0,
-      status: r.status || 'Optimal',
-    }))
   } catch (e) {
-    console.error('Gagal fetch laporan:', e)
+    Swal.fire({ icon: 'error', title: 'Gagal', text: 'Gagal memuat data laporan: ' + e.message })
   } finally {
     loading.value = false
   }

@@ -147,9 +147,12 @@
                   <button @click="toggleMenu(user.id)" class="p-1.5 rounded-lg hover:bg-gray-100 transition-colors">
                     <MoreVertical class="w-4 h-4 text-gray-text" />
                   </button>
-                  <div v-if="openMenuId === user.id" class="absolute right-0 top-full mt-1 bg-white border border-light-border rounded-xl shadow-lg z-10 w-40 py-1 animate-fade-in">
+                  <div v-if="openMenuId === user.id" class="absolute right-0 top-full mt-1 bg-white border border-light-border rounded-xl shadow-lg z-10 w-44 py-1 animate-fade-in">
                     <button @click="editUser(user)" class="flex items-center gap-2 w-full px-4 py-2.5 text-sm text-dark hover:bg-gray-50">
                       <Pencil class="w-4 h-4 text-gray-text" /> Edit User
+                    </button>
+                    <button @click="resetPassword(user)" class="flex items-center gap-2 w-full px-4 py-2.5 text-sm text-dark hover:bg-gray-50">
+                      <KeyRound class="w-4 h-4 text-gray-text" /> Reset Password
                     </button>
                     <button @click="deleteUser(user.id)" class="flex items-center gap-2 w-full px-4 py-2.5 text-sm text-error hover:bg-red-50">
                       <Trash2 class="w-4 h-4" /> Hapus
@@ -224,9 +227,6 @@
     </Teleport>
 
     <div v-if="openMenuId !== null" class="fixed inset-0 z-[5]" @click="openMenuId = null"></div>
-    <div v-if="toast.show" class="fixed top-20 right-6 z-50 bg-dark text-white px-5 py-3.5 rounded-xl shadow-xl flex items-center gap-3 transition-all">
-      <p class="text-sm font-medium">{{ toast.message }}</p>
-    </div>
   </div>
 </template>
 
@@ -234,8 +234,8 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import {
   Search, Plus, SlidersHorizontal, Download, MoreVertical,
-  Pencil, Trash2, ChevronLeft, ChevronRight, X,
-  UsersRound, ShieldCheck, Stethoscope, ClipboardList, TrendingUp
+  Pencil, Trash2, KeyRound, ChevronLeft, ChevronRight, X,
+  UsersRound, ShieldCheck, Stethoscope, ClipboardList
 } from 'lucide-vue-next'
 import { api } from '../../../utils/api'
 import Swal from 'sweetalert2'
@@ -336,7 +336,7 @@ const saveUser = async () => {
       const payload = { name: form.value.name, email: form.value.email, role: form.value.role }
       if (form.value.password) payload.password = form.value.password
       await api.put(`/api/admin/users/${editingUser.value.id}`, payload)
-      showToast('User berhasil diperbarui!')
+      Swal.fire({ icon: 'success', title: 'Berhasil', text: 'User berhasil diperbarui!', timer: 2000, showConfirmButton: false })
     } else {
       await api.post('/api/admin/users', {
         name: form.value.name,
@@ -344,10 +344,37 @@ const saveUser = async () => {
         role: form.value.role,
         password: form.value.password || 'password',
       })
-      showToast('User berhasil ditambahkan!')
+      Swal.fire({ icon: 'success', title: 'Berhasil', text: 'User berhasil ditambahkan!', timer: 2000, showConfirmButton: false })
     }
     closeModal()
     await fetchUsers()
+  } catch (e) {
+    Swal.fire({ icon: 'error', title: 'Gagal', text: e.message })
+  }
+}
+
+const resetPassword = async (user) => {
+  const { value: newPassword } = await Swal.fire({
+    title: 'Reset Password',
+    text: `Masukkan password baru untuk ${user.name}`,
+    icon: 'question',
+    input: 'password',
+    inputPlaceholder: 'Min. 8 karakter',
+    inputAttributes: { autocapitalize: 'off', autocomplete: 'new-password' },
+    showCancelButton: true,
+    confirmButtonText: 'Reset',
+    cancelButtonText: 'Batal',
+    confirmButtonColor: '#0ea5e9',
+    cancelButtonColor: '#6b7280',
+    inputValidator: (value) => {
+      if (!value || value.length < 8) return 'Password minimal 8 karakter'
+    },
+  })
+  if (!newPassword) return
+  try {
+    await api.put(`/api/admin/users/${user.id}`, { password: newPassword })
+    openMenuId.value = null
+    Swal.fire({ icon: 'success', title: 'Berhasil', text: `Password ${user.name} berhasil direset!`, timer: 2000, showConfirmButton: false })
   } catch (e) {
     Swal.fire({ icon: 'error', title: 'Gagal', text: e.message })
   }
@@ -368,19 +395,11 @@ const deleteUser = async (id) => {
   try {
     await api.delete(`/api/admin/users/${id}`)
     openMenuId.value = null
-    showToast('User berhasil dihapus!')
+    Swal.fire({ icon: 'success', title: 'Berhasil', text: 'User berhasil dihapus!', timer: 2000, showConfirmButton: false })
     await fetchUsers()
   } catch (e) {
     Swal.fire({ icon: 'error', title: 'Gagal', text: e.message })
   }
-}
-
-const toast = ref({ show: false, message: '' })
-let toastTimeout = null
-const showToast = (message) => {
-  toast.value = { show: true, message }
-  if (toastTimeout) clearTimeout(toastTimeout)
-  toastTimeout = setTimeout(() => { toast.value.show = false }, 3000)
 }
 
 const handleEscape = (e) => { if (e.key === 'Escape') { openMenuId.value = null; if (showAddModal.value) closeModal() } }

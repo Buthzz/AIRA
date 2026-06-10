@@ -1,13 +1,5 @@
 <template>
   <div class="space-y-6">
-    <div
-      v-if="toast.show"
-      class="fixed top-20 right-6 z-50 px-5 py-3.5 rounded-xl shadow-xl text-sm font-medium text-white transition-all"
-      :class="toast.type === 'success' ? 'bg-action' : 'bg-error'"
-    >
-      {{ toast.message }}
-    </div>
-
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
       <div>
         <h1 class="text-2xl font-bold text-dark">Manajemen Poli</h1>
@@ -146,49 +138,28 @@
       </div>
     </Teleport>
 
-    <ConfirmModal
-      :show="showDeleteModal"
-      title="Hapus Poli"
-      :message="`Apakah Anda yakin ingin menghapus ${poliToDelete?.name || 'poli ini'}?`"
-      confirm-text="Hapus"
-      cancel-text="Batal"
-      :loading="isDeleting"
-      @cancel="closeDeleteModal"
-      @confirm="confirmDeletePoli"
-    />
+
   </div>
 </template>
 
 <script setup>
 import { computed, onMounted, ref } from 'vue';
 import { Plus, X } from 'lucide-vue-next';
-import ConfirmModal from '../../../components/shared/ConfirmModal.vue';
+import Swal from 'sweetalert2'
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000';
 
 const showAddModal = ref(false);
-const showDeleteModal = ref(false);
 const editingPoli = ref(null);
-const poliToDelete = ref(null);
 const isSubmitting = ref(false);
 const isDeleting = ref(false);
 const errorMessage = ref('');
 const poliList = ref([]);
 const form = ref({ name: '', floor: '', is_active: true });
-const toast = ref({ show: false, message: '', type: 'success' });
-let toastTimeout = null;
 
 const totalPoli = computed(() => poliList.value.length);
 const totalPoliAktif = computed(() => poliList.value.filter((p) => p.is_active).length);
 const totalPoliNonaktif = computed(() => poliList.value.filter((p) => !p.is_active).length);
-
-const showToast = (message, type = 'success') => {
-  toast.value = { show: true, message, type };
-  if (toastTimeout) clearTimeout(toastTimeout);
-  toastTimeout = setTimeout(() => {
-    toast.value.show = false;
-  }, 2500);
-};
 
 const fetchPoli = async () => {
   errorMessage.value = '';
@@ -202,7 +173,6 @@ const fetchPoli = async () => {
     poliList.value = result?.data || [];
   } catch (error) {
     errorMessage.value = error.message || 'Terjadi kesalahan saat memuat data poli.';
-    showToast(errorMessage.value, 'error');
   }
 };
 
@@ -239,31 +209,30 @@ const savePoli = async () => {
     }
     await fetchPoli();
     closeModal();
-    showToast(isEdit ? 'Poli berhasil diperbarui.' : 'Poli berhasil ditambahkan.');
+    Swal.fire({ icon: 'success', title: 'Berhasil', text: isEdit ? 'Poli berhasil diperbarui.' : 'Poli berhasil ditambahkan.', timer: 2000, showConfirmButton: false });
   } catch (error) {
-    errorMessage.value = error.message || 'Terjadi kesalahan saat menyimpan poli.';
-    showToast(errorMessage.value, 'error');
+    Swal.fire({ icon: 'error', title: 'Gagal', text: error.message || 'Terjadi kesalahan saat menyimpan poli.' });
   } finally {
     isSubmitting.value = false;
   }
 };
 
 const deletePoli = async (poli) => {
-  poliToDelete.value = poli;
-  showDeleteModal.value = true;
-};
-
-const closeDeleteModal = () => {
-  showDeleteModal.value = false;
-  poliToDelete.value = null;
-};
-
-const confirmDeletePoli = async () => {
-  if (!poliToDelete.value) return;
-  isDeleting.value = true;
-  errorMessage.value = '';
+  const result = await Swal.fire({
+    title: 'Hapus Poli?',
+    text: `Apakah Anda yakin ingin menghapus ${poli.name || 'poli ini'}?`,
+    icon: 'warning',
+    showCancelButton: true,
+    confirmButtonColor: '#dc2626',
+    cancelButtonColor: '#6b7280',
+    confirmButtonText: 'Ya, Hapus',
+    cancelButtonText: 'Batal',
+  })
+  if (!result.isConfirmed) return
+  isDeleting.value = true
+  errorMessage.value = ''
   try {
-    const response = await fetch(`${API_BASE_URL}/api/admin/poli/${poliToDelete.value.id}`, {
+    const response = await fetch(`${API_BASE_URL}/api/admin/poli/${poli.id}`, {
       method: 'DELETE',
       headers: { Accept: 'application/json' },
       credentials: 'include',
@@ -271,11 +240,9 @@ const confirmDeletePoli = async () => {
     const result = await response.json();
     if (!response.ok) throw new Error(result?.message || 'Gagal menghapus poli.');
     await fetchPoli();
-    showToast('Poli berhasil dihapus.');
-    closeDeleteModal();
+    Swal.fire({ icon: 'success', title: 'Berhasil', text: 'Poli berhasil dihapus.', timer: 2000, showConfirmButton: false });
   } catch (error) {
-    errorMessage.value = error.message || 'Terjadi kesalahan saat menghapus poli.';
-    showToast(errorMessage.value, 'error');
+    Swal.fire({ icon: 'error', title: 'Gagal', text: error.message || 'Terjadi kesalahan saat menghapus poli.' });
   } finally {
     isDeleting.value = false;
   }

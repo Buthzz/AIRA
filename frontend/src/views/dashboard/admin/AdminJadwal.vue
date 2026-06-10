@@ -258,8 +258,10 @@ const saveSchedule = async () => {
     await fetchJson(url, { method: isEdit ? 'PUT' : 'POST', body: JSON.stringify(payload) })
     closeModal()
     await loadAll()
+    Swal.fire({ icon: 'success', title: 'Berhasil', text: isEdit ? 'Jadwal berhasil diperbarui.' : 'Jadwal berhasil ditambahkan.', timer: 2000, showConfirmButton: false })
   } catch (e) {
     formError.value = e.message
+    Swal.fire({ icon: 'error', title: 'Gagal', text: e.message })
   } finally {
     submitting.value = false
   }

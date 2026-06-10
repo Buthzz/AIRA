@@ -189,9 +189,6 @@
         </div>
       </div>
     </div>
-    <div v-if="toast.show" class="fixed top-20 right-6 z-50 bg-dark text-white px-5 py-3.5 rounded-xl shadow-xl flex items-center gap-3 transition-all">
-      <p class="text-sm font-medium">{{ toast.message }}</p>
-    </div>
   </div>
 </template>
 
@@ -199,6 +196,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { Calendar, UserPlus, Send, UsersRound, CircleCheck, Smartphone, Info } from 'lucide-vue-next'
 import { api } from '../../../utils/api'
+import Swal from 'sweetalert2'
 
 const todayDate = computed(() => {
   return new Date().toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })
@@ -212,7 +210,6 @@ const form = ref({
 const submitting = ref(false)
 const poliList = ref([])
 const recentRegistrations = ref([])
-const toast = ref({ show: false, message: '' })
 const statsToday = ref({ total: 0, walkin: 0, online: 0 })
 
 const fetchData = async () => {
@@ -255,18 +252,13 @@ const resetForm = () => {
   form.value = { name: '', nik: '', dob: '', gender: '', phone: '', address: '', poli: '', jenis: '', bpjsNo: '', insuranceName: '', keluhan: '' }
 }
 
-const showToast = (message) => {
-  toast.value = { show: true, message }
-  setTimeout(() => { toast.value.show = false }, 3000)
-}
-
 const submitForm = async () => {
   if (!form.value.name || !form.value.nik || !form.value.poli || !form.value.jenis || !form.value.keluhan) {
-    showToast('Mohon lengkapi semua field yang wajib diisi (*)')
+    Swal.fire({ icon: 'warning', title: 'Validasi', text: 'Mohon lengkapi semua field yang wajib diisi (*)' })
     return
   }
   if (!/^\d{16}$/.test(form.value.nik)) {
-    showToast('NIK harus 16 digit angka')
+    Swal.fire({ icon: 'warning', title: 'Validasi', text: 'NIK harus 16 digit angka' })
     return
   }
   submitting.value = true
@@ -284,11 +276,11 @@ const submitForm = async () => {
       priority_note: form.value.keluhan,
       appointment_date: new Date().toISOString().split('T')[0],
     })
-    showToast(`Pasien ${form.value.name} berhasil didaftarkan!`)
+    Swal.fire({ icon: 'success', title: 'Berhasil', text: `Pasien ${form.value.name} berhasil didaftarkan!`, timer: 2000, showConfirmButton: false })
     resetForm()
     await fetchData()
   } catch (e) {
-    showToast('Gagal: ' + e.message)
+    Swal.fire({ icon: 'error', title: 'Gagal', text: e.message })
   } finally {
     submitting.value = false
   }

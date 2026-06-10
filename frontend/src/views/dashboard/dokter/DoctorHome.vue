@@ -61,14 +61,10 @@
         </div>
 
         <!-- Vital Signs -->
-        <div v-if="currentPatient" class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+        <div v-if="currentPatient" class="grid grid-cols-2 md:grid-cols-3 gap-3 mb-6">
           <div class="border border-light-border rounded-xl p-3 text-center">
             <p class="text-xs text-gray-text font-medium">Tekanan Darah</p>
             <p class="text-lg font-bold text-dark">{{ currentPatient.blood_pressure || '-' }} <span class="text-xs font-medium text-gray-text">mmHg</span></p>
-          </div>
-          <div class="border border-light-border rounded-xl p-3 text-center">
-            <p class="text-xs text-gray-text font-medium">Nadi</p>
-            <p class="text-lg font-bold text-dark">{{ currentPatient.pulse || '-' }} <span class="text-xs font-medium text-gray-text">x/mnt</span></p>
           </div>
           <div class="border border-light-border rounded-xl p-3 text-center">
             <p class="text-xs text-gray-text font-medium">Suhu</p>
@@ -182,9 +178,6 @@
         </div>
       </div>
     </div>
-    <div v-if="toast.show" class="fixed top-20 right-6 z-50 bg-dark text-white px-5 py-3.5 rounded-xl shadow-xl flex items-center gap-3 transition-all">
-      <p class="text-sm font-medium">{{ toast.message }}</p>
-    </div>
   </div>
 </template>
 
@@ -192,6 +185,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { Info, SlidersHorizontal } from 'lucide-vue-next'
 import { api, getUserData } from '../../../utils/api'
+import Swal from 'sweetalert2'
 
 const userData = getUserData()
 const soap = ref({ subjective: '', objective: '', assessment: '', plan: '' })
@@ -200,7 +194,6 @@ const queueList = ref([])
 const currentPatient = ref(null)
 const submitting = ref(false)
 const selectedQueueId = ref(null)
-const toast = ref({ show: false, message: '' })
 const currentPatientId = ref(null)
 const hasEdited = ref(false)
 
@@ -303,7 +296,7 @@ const fetchPatientDetail = async (inProgress) => {
       ? rxs.map(r => ({ medicine_name: r.medicine_name, dosage: r.dosage || '', frequency: r.frequency || '', duration: r.duration || '', instructions: r.instructions || '' }))
       : []
   } catch (_) {
-    showToast('Tidak bisa memuat detail pasien. Periksa apakah pasien ini milik Anda.')
+    Swal.fire({ icon: 'error', title: 'Gagal', text: 'Tidak bisa memuat detail pasien. Periksa apakah pasien ini milik Anda.' })
     currentPatient.value = null
     selectedQueueId.value = null
   }
@@ -324,7 +317,7 @@ const submitExamination = async () => {
       payload.prescriptions = validRxs
     }
     await api.post(`/api/doctor/queues/${selectedQueueId.value}/examination`, payload)
-    showToast('Pemeriksaan berhasil disimpan!')
+    Swal.fire({ icon: 'success', title: 'Berhasil', text: 'Pemeriksaan berhasil disimpan!', timer: 2000, showConfirmButton: false })
     soap.value = { subjective: '', objective: '', assessment: '', plan: '' }
     prescriptions.value = []
     hasEdited.value = false
@@ -332,18 +325,13 @@ const submitExamination = async () => {
     selectedQueueId.value = null
     await fetchQueueList()
   } catch (e) {
-    showToast('Gagal: ' + e.message)
+    Swal.fire({ icon: 'error', title: 'Gagal', text: e.message })
   } finally {
     submitting.value = false
   }
 }
 
 let pollTimer = null
-
-const showToast = (message) => {
-  toast.value = { show: true, message }
-  setTimeout(() => { toast.value.show = false }, 3000)
-}
 
 onMounted(() => {
   fetchQueueList()

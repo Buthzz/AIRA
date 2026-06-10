@@ -10,18 +10,6 @@
 -->
 <template>
   <div class="space-y-6">
-    <!-- Toast Notification -->
-    <Teleport to="body">
-      <transition name="toast">
-        <div v-if="toast.show" class="fixed top-24 right-4 z-[100] max-w-sm w-[calc(100%-2rem)] rounded-xl shadow-lg p-4" :class="toast.type === 'error' ? 'bg-red-50 border border-red-200 text-red-700' : 'bg-green-50 border border-green-200 text-green-700'" role="alert">
-          <div class="flex items-start justify-between gap-3">
-            <p class="text-sm font-medium leading-relaxed">{{ toast.message }}</p>
-            <button type="button" class="text-lg leading-none hover:opacity-70" @click="toast.show = false">&times;</button>
-          </div>
-        </div>
-      </transition>
-    </Teleport>
-
     <!-- Page Header -->
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
       <div>
@@ -286,7 +274,6 @@ import {
   ChevronLeft, ChevronRight, X,
   FileText, CircleCheck, FilePen, Tags
 } from 'lucide-vue-next'
-import { getUserData } from '../../../utils/auth'
 import { api } from '../../../utils/api'
 import Swal from 'sweetalert2'
 
@@ -299,8 +286,6 @@ const showModal = ref(false)
 const editingArticle = ref(null)
 const loading = ref(false)
 const errorMessage = ref('')
-const toast = ref({ show: false, message: '', type: 'success' })
-
 const categories = ['Semua', 'Jantung', 'Gizi & Diet', 'Kesehatan Mental', 'Lansia', 'Info BPJS']
 
 const form = ref({
@@ -353,11 +338,6 @@ const editArticle = (article) => {
 
 const closeModal = () => { showModal.value = false; editingArticle.value = null }
 
-const showToast = (message, type = 'success') => {
-  toast.value = { show: true, message, type }
-  setTimeout(() => { toast.value.show = false }, 3000)
-}
-
 const fetchArticles = async () => {
   loading.value = true
   errorMessage.value = ''
@@ -366,7 +346,7 @@ const fetchArticles = async () => {
     articles.value = result?.data || []
   } catch (error) {
     errorMessage.value = error.message || 'Gagal memuat artikel.'
-    showToast(errorMessage.value, 'error')
+    Swal.fire({ icon: 'error', title: 'Gagal', text: errorMessage.value })
   } finally {
     loading.value = false
   }
@@ -378,9 +358,9 @@ const togglePublish = async (article) => {
     await api.put(`/admin/articles/${article.id}`, { is_published: newStatus })
     await fetchArticles()
     openMenuId.value = null
-    showToast(newStatus ? 'Artikel berhasil dipublish.' : 'Artikel diunpublish.')
+    Swal.fire({ icon: 'success', title: 'Berhasil', text: newStatus ? 'Artikel berhasil dipublish.' : 'Artikel diunpublish.', timer: 2000, showConfirmButton: false })
   } catch (error) {
-    showToast(error.message || 'Gagal mengubah status.', 'error')
+    Swal.fire({ icon: 'error', title: 'Gagal', text: error.message || 'Gagal mengubah status.' })
   }
 }
 
@@ -400,9 +380,9 @@ const deleteArticle = async (id) => {
     await api.delete(`/admin/articles/${id}`)
     await fetchArticles()
     openMenuId.value = null
-    showToast('Artikel berhasil dihapus.')
+    Swal.fire({ icon: 'success', title: 'Berhasil', text: 'Artikel berhasil dihapus.', timer: 2000, showConfirmButton: false })
   } catch (error) {
-    showToast(error.message || 'Gagal menghapus artikel.', 'error')
+    Swal.fire({ icon: 'error', title: 'Gagal', text: error.message || 'Gagal menghapus artikel.' })
   }
 }
 
@@ -424,9 +404,9 @@ const saveDraft = async () => {
     }
     await fetchArticles()
     closeModal()
-    showToast(editingArticle.value ? 'Artikel diperbarui.' : 'Artikel disimpan sebagai draft.')
+    Swal.fire({ icon: 'success', title: 'Berhasil', text: editingArticle.value ? 'Artikel diperbarui.' : 'Artikel disimpan sebagai draft.', timer: 2000, showConfirmButton: false })
   } catch (error) {
-    showToast(error.message || 'Gagal menyimpan artikel.', 'error')
+    Swal.fire({ icon: 'error', title: 'Gagal', text: error.message || 'Gagal menyimpan artikel.' })
   }
 }
 
@@ -448,9 +428,9 @@ const publishArticle = async () => {
     }
     await fetchArticles()
     closeModal()
-    showToast(editingArticle.value ? 'Artikel diperbarui.' : 'Artikel berhasil dipublish!')
+    Swal.fire({ icon: 'success', title: 'Berhasil', text: editingArticle.value ? 'Artikel diperbarui.' : 'Artikel berhasil dipublish!', timer: 2000, showConfirmButton: false })
   } catch (error) {
-    showToast(error.message || 'Gagal mempublish artikel.', 'error')
+    Swal.fire({ icon: 'error', title: 'Gagal', text: error.message || 'Gagal mempublish artikel.' })
   }
 }
 
@@ -462,6 +442,4 @@ onUnmounted(() => document.removeEventListener('keydown', handleEscape))
 <style scoped>
 .scrollbar-hide::-webkit-scrollbar { display: none; }
 .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
-.toast-enter-active, .toast-leave-active { transition: all 0.25s ease; }
-.toast-enter-from, .toast-leave-to { opacity: 0; transform: translateY(-10px); }
 </style>

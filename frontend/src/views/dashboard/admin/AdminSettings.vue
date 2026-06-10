@@ -207,16 +207,14 @@
         </div>
       </div>
     </div>
-    <div v-if="toast.show" class="fixed top-20 right-6 z-50 bg-dark text-white px-5 py-3.5 rounded-xl shadow-xl flex items-center gap-3 transition-all">
-      <p class="text-sm font-medium">{{ toast.message }}</p>
-    </div>
   </div>
 </template>
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import { Save, Building2, ListOrdered, ClipboardList, Shield, CheckCircle2, AlertCircle } from 'lucide-vue-next'
+import { Save, Building2, ListOrdered, ClipboardList, Shield } from 'lucide-vue-next'
 import { api } from '../../../utils/api'
+import Swal from 'sweetalert2'
 
 const activeTab = ref('profil')
 const saving = ref(false)
@@ -245,14 +243,6 @@ const settings = ref({
   autoLogout: true,
   sessionTimeout: 30
 })
-
-const toast = ref({ show: false, message: '', type: 'success' })
-let toastTimeout = null
-const showToast = (message, type = 'success') => {
-  toast.value = { show: true, message, type }
-  if (toastTimeout) clearTimeout(toastTimeout)
-  toastTimeout = setTimeout(() => { toast.value.show = false }, 3000)
-}
 
 const fetchSettings = async () => {
   loading.value = true
@@ -293,9 +283,9 @@ const saveSettings = async () => {
       default_close_time: settings.value.defaultCloseTime,
       capacity_alert: settings.value.capacityAlert,
     })
-    showToast('Pengaturan berhasil disimpan!', 'success')
+    Swal.fire({ icon: 'success', title: 'Berhasil', text: 'Pengaturan berhasil disimpan!', timer: 2000, showConfirmButton: false })
   } catch (e) {
-    showToast('Gagal menyimpan: ' + e.message, 'error')
+    Swal.fire({ icon: 'error', title: 'Gagal', text: 'Gagal menyimpan: ' + e.message })
   } finally {
     saving.value = false
   }
